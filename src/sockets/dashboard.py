@@ -1808,6 +1808,8 @@ def _team_data_is_fresh(team: Any) -> bool:
 def _refresh_team_data(teams: List[Any]) -> None:
     """Recompute the cached dashboard data of the given teams from the database."""
     team_ids = [team.team_id for team in teams]
+    # Taken before the queries: a team that changes while they run must stay stale
+    cache_keys = {team.team_id: _team_data_key(team) for team in teams}
 
     # Bulk fetch all rounds and answers to prevent N+1 queries
     all_rounds = PairQuestionRounds.query.filter(
@@ -1829,7 +1831,6 @@ def _refresh_team_data(teams: List[Any]) -> None:
         # Get active team info from state if available (state reads are atomic)
         team_info = state.active_teams.get(team.team_name)
         players = team_info['players'] if team_info else []
-        cache_key = _team_data_key(team)
         team_data = _process_single_team_optimized(
             team.team_id,
             team.team_name,
@@ -1843,7 +1844,7 @@ def _refresh_team_data(teams: List[Any]) -> None:
             team  # Pass team object to avoid N+1 queries
         )
         if team_data:
-            _team_data_cache[team.team_id] = (cache_key, team_data)
+            _team_data_cache[team.team_id] = (cache_keys[team.team_id], team_data)
         else:
             _team_data_cache.pop(team.team_id, None)
 
