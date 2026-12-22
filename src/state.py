@@ -14,6 +14,8 @@ class AppState:
         self.view_only_dashboards = set()  # The dashboard_clients that get updates but may not control the game
         self.game_started = False # Track if game has started
         self.game_paused = False # Track if game is paused
+        self.game_ended = False  # The host ended the game to show the scores. It stays started, so that the host can carry on.
+        self.final_scores = None  # The final leaderboard while the game is ended, from build_final_scores
         self.answer_stream_enabled = False # Track if answer streaming is enabled
         # Internal storage for game mode with normalization
         self._game_mode = 'aqmjoe'  # Track current game mode: 'classic', 'simplified', or 'aqmjoe'
@@ -50,6 +52,8 @@ class AppState:
         self.disconnected_players.clear()
         self.game_started = False
         self.game_paused = False
+        self.game_ended = False
+        self.final_scores = None
         self.answer_stream_enabled = False
         self.game_mode = 'aqmjoe'  # Reset game mode to aqmjoe
         self.game_theme = 'aqmjoe'  # Reset game theme to aqmjoe

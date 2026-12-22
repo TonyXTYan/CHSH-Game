@@ -499,6 +499,126 @@ input {
     display: none;
 }
 
+/* The end of the game */
+[data-step='final'] .screen {
+    min-height: calc(100vh - 48px);
+    min-height: calc(100svh - 48px);
+}
+
+[data-step='final'] :is(#hints, #sessionInfo, #statusMessage) {
+    display: none;
+}
+
+.final-score[data-step='final'] .next-step strong {
+    font-size: clamp(76px, 28vw, 124px);
+}
+
+#finalSection {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+}
+
+#finalPlace {
+    padding: 16px 20px;
+    border-radius: var(--round);
+    background: var(--button);
+    color: var(--button-ink);
+    font-size: clamp(24px, 8vw, 32px);
+    line-height: 1.1;
+}
+
+#finalKinds {
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+    padding: 16px 20px;
+    border-radius: var(--round);
+    background: var(--card);
+    color: var(--card-ink);
+    box-shadow: var(--card-edge);
+}
+
+#finalKinds > div {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+}
+
+.bar {
+    flex-basis: 100%;
+    height: 10px;
+    margin-top: 5px;
+    overflow: hidden;
+    border-radius: 5px;
+    background: var(--card-line);
+}
+
+.bar div {
+    height: 100%;
+    background: var(--card-ink);
+}
+
+#finalBoard {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+}
+
+#finalBoard li {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    min-height: 50px;
+    padding: 6px 16px;
+    border-radius: var(--round);
+    background: var(--card);
+    color: var(--card-ink);
+    box-shadow: var(--card-edge);
+    font-size: 20px;
+    font-variant-numeric: tabular-nums;
+}
+
+#finalBoard .mine {
+    background: var(--button);
+    color: var(--button-ink);
+    box-shadow: none;
+}
+
+#finalBoard span:first-child {
+    min-width: 24px;
+}
+
+#finalBoard span:nth-child(2) {
+    flex: 1;
+    min-width: 0;
+    overflow-wrap: anywhere;
+}
+
+#finalBoard span:nth-child(n+2) {
+    font-weight: 700;
+}
+
+#finalNote {
+    margin: 0;
+    color: var(--mute);
+}
+
+#finalNote:empty {
+    display: none;
+}
+
+/* Always under the thumb, however long the leaderboard is */
+#finalViewBtn {
+    position: sticky;
+    bottom: 16px;
+    margin-top: auto;
+}
+
 @media (hover: hover) {
     .button:hover,
     .button-link:hover,

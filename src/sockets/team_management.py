@@ -208,7 +208,8 @@ def handle_connect() -> None:
             'available_teams': get_available_teams_list(),
             'game_mode': state.game_mode,
             'game_theme': state.game_theme,
-            'game_look': state.game_look
+            'game_look': state.game_look,
+            'final_scores': state.final_scores
         })  # type: ignore
     except Exception as e:
         logger.error(f"Error in handle_connect: {str(e)}", exc_info=True)
@@ -511,7 +512,9 @@ def on_join_team(data: Dict[str, Any]) -> None:
         request_dashboard_team_update()
         
         # If the game has already started and the team is now full, start a new round for them
-        if state.game_started and team_is_now_full:
+        if state.game_ended and team_is_now_full:
+            team_info['needs_round'] = True  # Starts if the host carries on
+        elif state.game_started and team_is_now_full:
             start_new_round_for_pair(team_name)
             # No need for a separate 'game_start' emit here,
             # as 'new_question' from start_new_round_for_pair will trigger game UI.

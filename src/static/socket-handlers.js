@@ -118,6 +118,10 @@ function initializeSocketHandlers(socket, callbacks) {
         }
     });
 
+    socket.on('final_scores_changed', (data) => {
+        callbacks.setFinalScores(data.final_scores);
+    });
+
     socket.on('new_question', (data) => {
         callbacks.onNewQuestion(data);
     });

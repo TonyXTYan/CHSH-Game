@@ -17,6 +17,8 @@ CONTROL_EVENTS = [
     ('change_game_theme', {'theme': 'food'}),
     ('set_theme_and_mode', {'theme': 'classic', 'mode': 'classic'}),
     ('change_game_look', {'look': 'clean-dark'}),
+    ('end_game',),
+    ('continue_game',),
 ]
 
 
@@ -70,7 +72,7 @@ def received(client, name):
 
 
 def game_settings():
-    return state.game_started, state.game_paused, state.game_mode, state.game_theme, state.game_look
+    return state.game_started, state.game_paused, state.game_mode, state.game_theme, state.game_look, state.game_ended
 
 
 def play_one_round(connect, host):
@@ -89,6 +91,8 @@ def play_one_round(connect, host):
 @pytest.mark.parametrize('event', CONTROL_EVENTS, ids=lambda event: event[0])
 def test_control_events_are_rejected(connect, host, viewer, event):
     play_one_round(connect, host)
+    if event[0] == 'continue_game':
+        host.emit('end_game')
     before = game_settings()
     host.get_received()
     viewer.get_received()
@@ -105,6 +109,8 @@ def test_control_events_are_rejected(connect, host, viewer, event):
 @pytest.mark.parametrize('event', CONTROL_EVENTS, ids=lambda event: event[0])
 def test_host_can_still_use_control_events(connect, host, viewer, event):
     play_one_round(connect, host)
+    if event[0] == 'continue_game':
+        host.emit('end_game')
     before = game_settings()
     if event[0] == 'start_game':
         state.game_started = False

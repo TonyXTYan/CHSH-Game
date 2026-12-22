@@ -19,11 +19,13 @@ CONTROL_EVENTS = [
     ('change_game_theme', {'theme': 'food'}),
     ('set_theme_and_mode', {'theme': 'classic', 'mode': 'classic'}),
     ('change_game_look', {'look': 'clean-dark'}),
+    ('end_game',),
+    ('continue_game',),
 ]
 
 
 def settings():
-    return state.game_started, state.game_paused, state.game_mode, state.game_theme, state.game_look
+    return state.game_started, state.game_paused, state.game_mode, state.game_theme, state.game_look, state.game_ended
 
 
 def play(pair, rounds, answers=(True, True)):
@@ -38,6 +40,8 @@ def test_players_cannot_control_the_game(host, pair, event):
     play(pair, 1)
     if event[0] == 'start_game':
         state.game_started = False
+    if event[0] == 'continue_game':
+        host.emit('end_game')
     before = settings()
 
     pair[0].emit(*event)

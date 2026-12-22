@@ -6,6 +6,7 @@ from functools import lru_cache
 from sqlalchemy.orm import joinedload
 from src.broadcast import Coalescer
 from src.config import app, socketio, db
+from src.final_scores import build_final_scores
 from src.looks import GAME_LOOKS
 from src.state import state
 from src.models.quiz_models import Teams, Answers, PairQuestionRounds, ItemEnum
@@ -2549,6 +2550,9 @@ def on_start_game(data: Optional[Dict[str, Any]] = None) -> None:
         if _reject_view_only(request.sid):  # type: ignore
             return
         if request.sid in state.dashboard_clients:  # type: ignore
+            if state.game_ended:
+                emit('error', {'message': 'The game has ended. Carry on playing or start a new game.'})  # type: ignore
+                return
             state.game_started = True
             # Notify teams and dashboard that game has started
             for team_name, team_info in state.active_teams.items():
@@ -2569,8 +2573,8 @@ def on_start_game(data: Optional[Dict[str, Any]] = None) -> None:
             for index, (team_name, team_info, round_number) in enumerate(paired_teams):
                 if index and index % TEAM_REFRESH_BATCH == 0:
                     socketio.sleep(0)  # Let teams that already have a question answer it
-                if not state.game_started:
-                    break  # The game was reset while this loop yielded
+                if not state.game_started or state.game_ended:
+                    break  # The game was reset or ended while this loop yielded
                 # Skip teams that were replaced or got a question in the meantime
                 if (state.active_teams.get(team_name) is team_info
                         and team_info['current_round_number'] == round_number):
@@ -2604,6 +2608,56 @@ def on_pause_game() -> None:
     except Exception as e:
         logger.error(f"Error in on_pause_game: {str(e)}", exc_info=True)
         emit('error', {'message': 'An error occurred while toggling game pause'})  # type: ignore
+
+def _announce_final_scores() -> None:
+    socketio.emit('final_scores_changed', {'final_scores': state.final_scores})  # type: ignore
+
+@socketio.on('end_game')
+def on_end_game() -> None:
+    """Stop the game and show everyone the final scores. No answers are lost, so continue_game can undo this."""
+    try:
+        if request.sid not in state.dashboard_clients:  # type: ignore
+            emit('error', {'message': 'Unauthorized: Not a dashboard client'})  # type: ignore
+            return
+        if _reject_view_only(request.sid):  # type: ignore
+            return
+        if not state.game_started or state.game_ended:
+            return
+
+        state.game_ended = True  # First, so that no answer arrives while the scores are computed
+        _refresh_team_data_in_batches()
+        if not state.game_ended:
+            return  # The host carried on or reset while this yielded
+        teams = [_team_data_cache[team.team_id][1] for team in Teams.query.all() if team.team_id in _team_data_cache]
+        state.final_scores = build_final_scores(teams, state.game_mode)
+        _announce_final_scores()
+    except Exception as e:
+        state.game_ended = state.final_scores is not None
+        logger.error(f"Error in on_end_game: {str(e)}", exc_info=True)
+        emit('error', {'message': 'An error occurred while ending the game'})  # type: ignore
+
+@socketio.on('continue_game')
+def on_continue_game() -> None:
+    """Undo end_game: every team carries on with the question it had."""
+    try:
+        if request.sid not in state.dashboard_clients:  # type: ignore
+            emit('error', {'message': 'Unauthorized: Not a dashboard client'})  # type: ignore
+            return
+        if _reject_view_only(request.sid):  # type: ignore
+            return
+        if not state.game_ended:
+            return
+
+        state.game_ended = False
+        state.final_scores = None
+        _announce_final_scores()
+        # Teams that filled up after the end have no question that both players can answer
+        for team_name, team_info in list(state.active_teams.items()):
+            if team_info.pop('needs_round', False) or not team_info.get('current_db_round_id'):
+                start_new_round_for_pair(team_name)
+    except Exception as e:
+        logger.error(f"Error in on_continue_game: {str(e)}", exc_info=True)
+        emit('error', {'message': 'An error occurred while carrying on with the game'})  # type: ignore
 
 def handle_dashboard_disconnect(sid: str) -> None:
     """Handle disconnect logic for dashboard clients with proper cleanup and error handling"""
@@ -2650,8 +2704,14 @@ def on_restart_game() -> None:
             emit('game_reset_complete', to=request.sid)  # type: ignore
             return
 
+        was_ended = state.game_ended
+        state.game_ended = False
+        state.final_scores = None
+
         # If no active teams, still complete the reset successfully
         if not state.active_teams:
+            if was_ended:
+                _announce_final_scores()
             socketio.emit('game_state_changed', {'game_started': False})  # type: ignore
             emit_dashboard_full_update()
             emit('game_reset_complete', to=request.sid)  # type: ignore
@@ -2664,10 +2724,13 @@ def on_restart_game() -> None:
                 team_info['current_db_round_id'] = None
                 team_info['answered_current_round'] = {}
                 team_info['combo_tracker'] = {}
+                team_info.pop('needs_round', None)
         
         # Notify all teams about the reset
         for team_name in state.active_teams.keys():
             socketio.emit('game_reset', to=team_name)  # type: ignore
+        if was_ended:
+            _announce_final_scores()
         
         # Ensure all clients are notified of the state change
         socketio.emit('game_state_changed', {'game_started': False})  # type: ignore

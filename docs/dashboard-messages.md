@@ -12,7 +12,7 @@ This describes current behaviour. There is no versioned public API yet, so updat
 
 - With `{"view_only": true}`, a client gets every update below but cannot control the game. The page at `/dashboard/view` does this.
 - Without it, `dashboard_join` makes the client a host dashboard, as `/dashboard` does.
-- The server answers these control events from a view-only client with `error` (`message`) and changes nothing: `start_game`, `pause_game`, `restart_game`, `toggle_game_mode`, `change_game_theme`, `set_theme_and_mode`, `change_game_look`.
+- The server answers these control events from a view-only client with `error` (`message`) and changes nothing: `start_game`, `pause_game`, `restart_game`, `toggle_game_mode`, `change_game_theme`, `set_theme_and_mode`, `change_game_look`, `end_game`, `continue_game`.
 - View-only lasts until the client disconnects. Emitting `dashboard_join` again without the flag does not lift it. Send the flag again after a reconnect, because that is a new connection.
 
 **There is no host login.** View-only limits a connection, not a person: anyone who opens `/dashboard`, or connects again without the flag, can control the game.
@@ -25,13 +25,25 @@ This describes current behaviour. There is no versioned public API yet, so updat
 | `team_status_changed_for_dashboard` | When teams or rounds change | The counts below, `teams` |
 | `new_answer_for_dashboard` | On every answer | `timestamp`, `team_name`, `team_id`, `player_session_id`, `question_round_id`, `assigned_item`, `response_value` |
 | `game_state_changed` | On start and reset | `game_started` |
-| `connection_established` | On connecting | `game_look`, `game_mode`, `game_theme`, `game_started`, `available_teams` |
+| `connection_established` | On connecting | `game_look`, `game_mode`, `game_theme`, `game_started`, `available_teams`, `final_scores` |
 | `game_look_changed` | When a host picks a look | `look` |
+| `final_scores_changed` | When a host ends the game, carries on, or resets an ended game | `final_scores` |
 
 - Counts: `connected_players_count` (every connected client, dashboards included), `active_teams_count`, `ready_players_count`.
 - `game_state`: `started`, `streaming_enabled`, `mode`, `theme`, and `paused`. `streaming_enabled` is always false and the page ignores it: each dashboard keeps its own answer log setting. A pause or resume is announced to dashboards by `dashboard_update`.
 - A look sets only the colors, for players and dashboards alike. `GET /api/looks` lists the `name` and `label` of each. A host picks one by emitting `change_game_look` with `{"look": name}`.
 - Player-triggered updates of the first two events are merged to at most one of each per second. The last change is always sent. Do not count messages to count events.
+
+## The end of the game
+
+- `end_game` stops the game and shows everyone the final scores. The server then refuses answers, and `start_game`. No answers are lost: `continue_game` undoes it, and `restart_game` clears the scores for a new game.
+- `game_state.started` stays true while the game is ended. The game is ended while `final_scores` is not null.
+- `final_scores` is fixed when the game ends. It goes to players and dashboards alike:
+  - `mode`: the game mode the scores are for.
+  - `enough_rounds`: false if no team had enough rounds for an award. Then every team with at least half the rounds of the busiest team is ranked.
+  - `teams`: ranked teams first, best first, then the unranked ones. Teams that finished no round are left out.
+- Fields of each of these teams: `team_name`, `place` (null if it played too few rounds; tied teams share a place), `scored` and `total` rounds, `chsh` (ranks the teams in classic mode; other modes use the share of rounds scored), and `kinds`, a list of `kind`, `scored` and `total`.
+- Kinds are `color_food`, `food_food` and `color_color` in AQM Joe mode, and `different` (B with Y) and `same` in the others.
 
 ## Fields of a team
 
