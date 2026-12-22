@@ -85,7 +85,13 @@ def on_submit_answer(data: Dict[str, Any]) -> None:
         else:
             round_db_entry.p2_answered_at = answered_at
 
-        db.session.commit()
+        try:
+            db.session.commit()
+        except Exception:
+            # Nothing was saved, so let the player answer again
+            team_info['answered_current_round'].pop(sid, None)
+            db.session.rollback()
+            raise
         # Selectively invalidate caches for the affected team only
         _, _, _, _, invalidate_team_caches = _import_dashboard_functions()
         invalidate_team_caches(team_name)
