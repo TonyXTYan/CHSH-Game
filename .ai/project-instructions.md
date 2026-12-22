@@ -31,7 +31,7 @@ gunicorn wsgi:app --worker-class eventlet --bind 0.0.0.0:8080
 pytest --cov=src --cov-branch --cov-report=xml tests/
 pytest tests/unit/
 pytest tests/integration/
-pytest tests/stress/
+pytest tests/browser/  # real pages in Chromium; run `playwright install chromium` once first
 
 # Single test file
 pytest tests/unit/test_game_logic.py -v

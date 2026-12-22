@@ -246,9 +246,12 @@ pip install -r requirements-dev.txt
 | `pytest --cov=src --cov-branch --cov-report=xml tests/` | Full suite with branch coverage (matches CI) |
 | `pytest tests/unit/` | Unit tests only — no server required, fast |
 | `pytest tests/integration/` | Integration tests — spawns a gunicorn server on port 8080 |
+| `pytest tests/browser/` | Plays the game through the real pages in Chromium — run `playwright install chromium` once first |
 | `pytest tests/unit/test_game_logic.py -v` | Single file, verbose output |
 
 The `conftest.py` session fixture starts a real gunicorn process automatically when integration tests are collected, and tears it down afterwards. Set `TESTING=1` in your environment to suppress eventlet monkey-patching in the test process (the fixture does this by default).
+
+The browser tests are skipped if Chromium is not installed. Set `CHROMIUM_PATH` to use a Chromium you already have. They need internet access for the Socket.IO script. The coverage report does not include the pages' JavaScript.
 
 Type checking (non-blocking, matches CI):
 ```bash

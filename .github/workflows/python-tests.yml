@@ -38,6 +38,9 @@ jobs:
         pip install -r requirements-dev.txt
         pip install -r load_test/load_test_requirements.txt
     
+    - name: Install the browser for tests/browser
+      run: playwright install --with-deps chromium
+    
     - name: Test with pytest and generate coverage report
       run: |
         pytest --cov=src --cov-branch --cov-report=xml tests/
