@@ -62,6 +62,7 @@ const answerLogTableBody = document.querySelector("#answer-log-table tbody");
 const noAnswersLogMsg = document.getElementById("no-answers-log");
 
 let currentAnswersCount = 0;
+let lastReceivedTeams = []; // Teams from the latest server update; empty until the first one arrives
 
 // Game Mode Functions
 function updateTableHeaders(mode) {
@@ -452,11 +453,14 @@ socket.on("server_shutdown", () => {
     noActiveTeamsMsg.style.display = "block";
     noAnswersLogMsg.style.display = "block";
     activeTeamsCountEl.textContent = "0";
-    totalPlayersCountEl.textContent = "0";
+    readyPlayersCountEl.textContent = "0";
+    connectedPlayersCountEl.textContent = "0";
     totalResponsesCountEl.textContent = "0";
     // Reset game button state
     const startBtn = document.getElementById("start-game-btn");
     resetButtonToInitialState(startBtn);
+    document.getElementById("pause-game-btn").style.display = "none";
+    document.getElementById("reset-game-btn").style.display = "none";
     // Clear any localStorage data
     localStorage.removeItem('chsh_game_state');
 });
