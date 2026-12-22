@@ -24,6 +24,10 @@ def test_serve_dashboard():
     assert resp.status_code == 200
     assert b'Host Dashboard' in resp.data
 
+def test_view_only_dashboard_is_the_dashboard_page():
+    client = app.test_client()
+    assert client.get('/dashboard/view').data == client.get('/dashboard').data
+
 def test_serve_about():
     client = app.test_client()
     resp = client.get('/about')

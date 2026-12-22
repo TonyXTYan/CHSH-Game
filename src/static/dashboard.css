@@ -818,3 +818,8 @@ footer {
 .new-mode #active-teams-table tbody td:nth-child(8) {
     display: none !important;
 }
+
+/* The view-only dashboard has no game controls */
+.view-only .host-only {
+    display: none !important;
+}

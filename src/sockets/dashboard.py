@@ -371,6 +371,14 @@ def _periodic_cleanup_dashboard_clients() -> None:
     except Exception as e:
         logger.error(f"Error in periodic cleanup: {str(e)}", exc_info=True)
 
+def _reject_view_only(sid: str) -> bool:
+    """Send an error and return True if this client may watch but not control. Call it in every control handler."""
+    if sid not in state.view_only_dashboards:
+        return False
+    logger.warning(f"Rejected a control event from view-only dashboard {sid}")
+    emit('error', {'message': 'Unauthorized: This dashboard is view-only'}, to=sid)  # type: ignore
+    return True
+
 @socketio.on('keep_alive')
 def on_keep_alive() -> None:
     """Handle dashboard client keep-alive ping to maintain connection tracking."""
@@ -413,6 +421,8 @@ def on_toggle_game_mode() -> None:
         sid = request.sid  # type: ignore
         if sid not in state.dashboard_clients:
             emit('error', {'message': 'Unauthorized: Not a dashboard client'})  # type: ignore
+            return
+        if _reject_view_only(sid):
             return
 
         previous_mode = state.game_mode
@@ -485,6 +495,8 @@ def on_change_game_theme(*args, **kwargs) -> None:
             if sid not in state.dashboard_clients:
                 emit('error', {'message': 'Unauthorized: Not a dashboard client'})  # type: ignore
                 return
+            if _reject_view_only(sid):
+                return
             if new_theme == 'aqmjoe' and state.game_mode != 'aqmjoe':
                 state.game_mode = 'aqmjoe'
                 mode_changed = True
@@ -522,6 +534,8 @@ def on_set_theme_and_mode(data: Dict[str, Any]) -> None:
         sid = request.sid  # type: ignore
         if sid not in state.dashboard_clients:
             emit('error', {'message': 'Unauthorized: Not a dashboard client'})  # type: ignore
+            return
+        if _reject_view_only(sid):
             return
 
         requested_theme = data.get('theme')
@@ -2427,6 +2441,11 @@ def on_dashboard_join(*args, **kwargs) -> None:
         # === Socket.IO handler path ===
         sid = request.sid  # type: ignore
         
+        # View-only lasts until the client disconnects: joining again without the flag does not lift it.
+        options = args[0] if args else None
+        if isinstance(options, dict) and options.get('view_only'):
+            state.view_only_dashboards.add(sid)
+
         # Add to dashboard clients with teams streaming disabled by default (only for new clients)
         is_new_client = sid not in state.dashboard_clients
         state.dashboard_clients.add(sid)
@@ -2491,6 +2510,8 @@ def on_dashboard_join(*args, **kwargs) -> None:
 @socketio.on('start_game')
 def on_start_game(data: Optional[Dict[str, Any]] = None) -> None:
     try:
+        if _reject_view_only(request.sid):  # type: ignore
+            return
         if request.sid in state.dashboard_clients:  # type: ignore
             state.game_started = True
             # Notify teams and dashboard that game has started
@@ -2528,6 +2549,8 @@ def on_pause_game() -> None:
         if request.sid not in state.dashboard_clients:  # type: ignore
             emit('error', {'message': 'Unauthorized: Not a dashboard client'})  # type: ignore
             return
+        if _reject_view_only(request.sid):  # type: ignore
+            return
 
         state.game_paused = not state.game_paused  # Toggle pause state
         pause_status = "paused" if state.game_paused else "resumed"
@@ -2551,6 +2574,7 @@ def handle_dashboard_disconnect(sid: str) -> None:
     try:
         if sid in state.dashboard_clients:
             state.dashboard_clients.remove(sid)
+        state.view_only_dashboards.discard(sid)
             
         # Clean up all dashboard client tracking data atomically
         _atomic_client_update(sid, remove=True)
@@ -2565,6 +2589,8 @@ def on_restart_game() -> None:
         if request.sid not in state.dashboard_clients:  # type: ignore
             emit('error', {'message': 'Unauthorized: Not a dashboard client'})  # type: ignore
             emit('game_reset_complete', to=request.sid)  # type: ignore
+            return
+        if _reject_view_only(request.sid):  # type: ignore
             return
 
         # First update game state to prevent new answers during reset

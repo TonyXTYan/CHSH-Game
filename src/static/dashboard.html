@@ -25,7 +25,7 @@
             </div>
         </div>
         <div class="right-content-container">
-            <h1>CHSH Game - Host Dashboard</h1>
+            <h1 id="dashboard-title">CHSH Game - Host Dashboard</h1>
             <div id="connection-status-dash">Connecting...</div>
             <div class="panel metrics">
                 <div class="metric-card comprehensive-stats">
@@ -50,7 +50,7 @@
                 </div>
                 <div class="metric-card">
                     <h3 id="game-control-text">Game Control</h3>
-                    <div class="game-controls">
+                    <div class="game-controls host-only">
                         <button id="start-game-btn" onclick="startGame()" style="border: 2px solid #4CAF50;" aria-label="Start game">Start Game</button>
                         <button id="pause-game-btn" onclick="togglePause()" style="border: 2px solid #FFC107;" aria-label="Pause game">Pause</button>
                     </div>
@@ -175,7 +175,7 @@
         </div>
 
         <!-- Advanced Controls Section -->
-        <div class="panel">
+        <div class="panel host-only">
             <div class="panel-header">
                 <div id="advanced-controls-header" onclick="toggleAdvancedControls()">
                     <h2>Advanced Controls</h2>
@@ -266,6 +266,10 @@
                 <a href="/" target="_blank">Go to Game (player's page)</a>
             </div>
             
+            <div class="footer-link host-only">
+                <a href="/dashboard/view" target="_blank">Open view-only dashboard</a>
+            </div>
+
             <div class="footer-link">
                 <a href="https://github.com/TonyXTYan/CHSH-Game" target="_blank">
                     Source code on GitHub: github.com/TonyXTYan/CHSH-Game

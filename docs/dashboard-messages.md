@@ -5,10 +5,17 @@ This describes current behaviour. There is no versioned public API yet, so updat
 
 ## Getting updates
 
-1. Connect and emit `dashboard_join`. The server replies with `dashboard_update`.
+1. Connect and emit `dashboard_join` with `{"view_only": true}`. The server replies with `dashboard_update`.
 2. For the `teams` list, emit `set_teams_streaming` with `{"enabled": true}`, then `request_teams_update`. Otherwise `teams` is empty.
 
-**Any client that emits `dashboard_join` can also start, pause and reset the game.** There is no view-only mode.
+## View-only and host dashboards
+
+- With `{"view_only": true}`, a client gets every update below but cannot control the game. The page at `/dashboard/view` does this.
+- Without it, `dashboard_join` makes the client a host dashboard, as `/dashboard` does.
+- The server answers these control events from a view-only client with `error` (`message`) and changes nothing: `start_game`, `pause_game`, `restart_game`, `toggle_game_mode`, `change_game_theme`, `set_theme_and_mode`.
+- View-only lasts until the client disconnects. Emitting `dashboard_join` again without the flag does not lift it. Send the flag again after a reconnect, because that is a new connection.
+
+**There is no host login.** View-only limits a connection, not a person: anyone who opens `/dashboard`, or connects again without the flag, can control the game.
 
 ## Messages to the dashboard
 

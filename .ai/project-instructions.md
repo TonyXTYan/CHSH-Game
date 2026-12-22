@@ -69,6 +69,7 @@ Backend stack: Flask + Flask-SocketIO + Eventlet + SQLAlchemy.
 - AQM Joe is the default mode. A short demo, such as 30 rounds, may still be ineligible for the trophy because AQM Joe samples all 16 ordered item pairs.
 - Teams progress independently. Different teams can intentionally be on different round numbers.
 - `Connected Players` currently counts all connected Socket.IO clients recorded in `state.connected_players`, including dashboard socket clients.
+- `state.view_only_dashboards` holds dashboard clients that may watch but not control. Every handler for a dashboard control event must call `_reject_view_only(sid)`; `docs/dashboard-messages.md` lists those events.
 - Player-triggered dashboard updates must go through `request_dashboard_team_update()` / `request_dashboard_full_update()`, not the `emit_*` functions. Emitting per event makes traffic grow with the square of the player count.
 - A team's dashboard data is cached until its version (`invalidate_team_caches`), players, status, round or the game mode changes. Call `invalidate_team_caches` after changing a team's rounds or answers.
 - `teams_updated` goes only to clients that are not in a full team.

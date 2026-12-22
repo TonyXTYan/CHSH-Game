@@ -42,7 +42,7 @@ def serve(path):
         return send_from_directory(static_folder_path, 'index.html')
         
     # Handle specific routes
-    if path == "dashboard":
+    if path in ("dashboard", "dashboard/view"):  # dashboard.js joins as view-only on the second one
         return send_from_directory(static_folder_path, 'dashboard.html')
     if path == "about":
         return send_from_directory(static_folder_path, 'about.html')

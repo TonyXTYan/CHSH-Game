@@ -188,7 +188,7 @@ pip install -r requirements.txt
 ```bash
 gunicorn wsgi:app --worker-class eventlet --bind 0.0.0.0:8080
 ```
-Visit [http://localhost:8080/](http://localhost:8080/) for the player view, and [http://localhost:8080/dashboard](http://localhost:8080/dashboard) for the dashboard.
+Visit [http://localhost:8080/](http://localhost:8080/) for the player view, and [http://localhost:8080/dashboard](http://localhost:8080/dashboard) for the dashboard. [http://localhost:8080/dashboard/view](http://localhost:8080/dashboard/view) shows the same live results without the game controls.
 Feel free to change the port number `8080` in the command above.
 
 The dashboard's join link and QR code use the address you open the dashboard at. If you open it at `localhost`, phones cannot follow that link: open the dashboard at your computer's network address instead, or set the address players should use:
