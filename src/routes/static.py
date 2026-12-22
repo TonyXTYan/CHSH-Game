@@ -5,6 +5,7 @@ from typing import Dict
 import segno
 from flask import send_from_directory, abort, jsonify, request
 from src.config import app
+from src.looks import GAME_LOOKS
 from pathlib import Path
 
 # Unique ID for server instance
@@ -85,6 +86,11 @@ def serve(path):
 def get_server_id():
     """Return the unique server instance ID"""
     return jsonify({'instance_id': server_instance_id})
+
+@app.route('/api/looks')
+def get_looks():
+    """Return the looks a host can pick, for the dashboard's menu"""
+    return jsonify([{'name': name, 'label': label} for name, label in GAME_LOOKS.items()])
 
 @app.route('/api/join')
 def get_join_info():

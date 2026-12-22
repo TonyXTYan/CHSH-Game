@@ -50,24 +50,22 @@ class TestServerFunctionality:
         # Test team creation section
         create_team_btn = soup.find('button', id='createTeamBtn')
         assert create_team_btn is not None, "Create team button not found"
-        assert "Create Team" in create_team_btn.get_text()
+        assert "Start team" in create_team_btn.get_text()
         
         team_name_input = soup.find('input', id='teamNameInput')
         assert team_name_input is not None, "Team name input not found"
-        assert team_name_input.get('placeholder') == "Enter Team Name"
+        assert soup.find('label', attrs={'for': 'teamNameInput'}) is not None, "Team name label not found"
         
         # Test question section (should be hidden initially)
         question_section = soup.find('div', id='questionSection')
         assert question_section is not None, "Question section not found"
-        assert 'hidden' in question_section.get('class', [])
+        assert question_section.has_attr('hidden')
         
         # Test answer buttons
         true_btn = soup.find('button', id='trueBtn')
         false_btn = soup.find('button', id='falseBtn')
         assert true_btn is not None, "True button not found"
         assert false_btn is not None, "False button not found"
-        assert "True" in true_btn.get_text()
-        assert "False" in false_btn.get_text()
         
         # Test status message
         status_message = soup.find('div', id='statusMessage')
@@ -89,7 +87,8 @@ class TestServerFunctionality:
         # Check main heading
         header = soup.find('h1')
         assert header is not None, "Dashboard header not found"
-        assert "Host Dashboard" in header.get_text()
+        assert "Find a partner" in header.get_text()
+        assert "Host Dashboard" in soup.find(id='dashboard-title').get_text()
     
     def test_dashboard_key_elements(self):
         """Test that key elements are present on the dashboard"""
@@ -97,16 +96,16 @@ class TestServerFunctionality:
         soup = BeautifulSoup(response.content, 'html.parser')
         
         # Test metric cards - now merged into comprehensive stats card
-        active_teams_count = soup.find('div', id='active-teams-count')
+        active_teams_count = soup.find(id='active-teams-count')
         assert active_teams_count is not None, "Active teams count not found"
         
-        connected_players_count = soup.find('div', id='connected-players-count')
+        connected_players_count = soup.find(id='connected-players-count')
         assert connected_players_count is not None, "Connected players count not found"
         
-        ready_players_count = soup.find('div', id='ready-players-count')
+        ready_players_count = soup.find(id='ready-players-count')
         assert ready_players_count is not None, "Ready players count not found"
         
-        total_responses_count = soup.find('div', id='total-responses-count')
+        total_responses_count = soup.find(id='total-responses-count')
         assert total_responses_count is not None, "Total responses count not found"
         
         # Test game control buttons
@@ -124,7 +123,7 @@ class TestServerFunctionality:
         
         # Check table headers
         headers = teams_table.find('thead').find_all('th')
-        expected_headers = ['Team Name', 'Status', 'Current Round', 'Stats Sig', 'Trace Avg', 'Balance', 'Balanced', 'CHSH Value', 'Details']
+        expected_headers = ['Team Name', 'Status', 'Current Round', 'Enough rounds', 'Trace Avg', 'Balance', 'Balanced', 'CHSH Value', 'Details']
         header_texts = [h.get_text().strip() for h in headers]
         
         for expected in expected_headers:

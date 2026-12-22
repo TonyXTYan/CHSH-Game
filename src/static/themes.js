@@ -11,19 +11,9 @@ const THEMES = {
             X: 'X',
             Y: 'Y'
         },
-        playerHints: {
-            1: 'Your questions: A or B',
-            2: 'Your questions: X or Y'
-        },
-        questionBoxColors: {
-            1: '#e3f2fd', // Light blue (original)
-            2: '#e3f2fd', // Light blue (original)
-            default: '#f5f5f5' // Gray when not in team
-        },
-        questionTextColor: '#1565c0',
         gameRules: {
             classic: {
-                title: 'Game Rules (Classic Mode)',
+                title: 'Game Rules',
                 content: `
                     <ul style="margin: 0; padding-left: 20px;">
                         <li>Discuss and agree on a shared strategy before the game starts.</li>
@@ -35,7 +25,7 @@ const THEMES = {
                 `
             },
             simplified: {
-                title: 'Game Rules (Simplified Mode)', 
+                title: 'Game Rules', 
                 content: `
                     <ul style="margin: 0; padding-left: 20px;">
                         <li>Discuss and agree on a shared strategy before the game starts.</li>
@@ -51,7 +41,7 @@ const THEMES = {
         },
         winningConditions: {
             classic: {
-                title: 'Winning Conditions (Classic Mode)',
+                title: 'Winning Conditions',
                 content: `
                     <div style="margin-bottom: 15px;">
                         <strong>🎯 Best Balanced ⏐⟨Tr⟩⏐ (Consistency):</strong>
@@ -80,7 +70,7 @@ const THEMES = {
                 `
             },
             simplified: {
-                title: 'Winning Conditions (Simplified Mode)',
+                title: 'Winning Conditions',
                 content: `
                     <div>
                         <strong>🏆 Best Success Rate:</strong>
@@ -105,19 +95,9 @@ const THEMES = {
             X: '🥬 Lettuce', 
             Y: '🍫 Chocolate'
         },
-        playerHints: {
-            1: 'Your ingredients: 🍞 or 🥟',
-            2: 'Your ingredients: 🥬 or 🍫'
-        },
-        questionBoxColors: {
-            1: '#f3e5f5', // Light purple for player 1
-            2: '#fff9c4', // Light yellow for player 2
-            default: '#f5f5f5' // Gray when not in team
-        },
-        questionTextColor: '#4a148c', // Purple text
         gameRules: {
             classic: {
-                title: 'Cooking Rules (Classic Mode)',
+                title: 'Cooking Rules',
                 content: `
                     <ul style="margin: 0; padding-left: 20px;">
                         <li>Plan your cooking strategy with your partner before starting!</li>
@@ -129,7 +109,7 @@ const THEMES = {
                 `
             },
             simplified: {
-                title: 'Cooking Rules (Simplified Mode)',
+                title: 'Cooking Rules',
                 content: `
                     <ul style="margin: 0; padding-left: 20px;">
                         <li>Plan your cooking strategy with your partner before starting!</li>
@@ -145,13 +125,13 @@ const THEMES = {
         },
         winningConditions: {
             classic: {
-                title: 'Recipe Success (Classic Mode)',
+                title: 'Recipe Success',
                 content: `
                     <div style="margin-bottom: 15px;">
                         <strong>🎯 Best Balanced Recipe (Consistency):</strong>
                         <ul style="margin: 5px 0; padding-left: 20px;">
-                            <li>When you both get the <strong>same ingredient</strong> (🍞🍞, 🥟🥟, 🥬🥬, or 🍫🍫), try to make the <strong>same choice</strong> (both Like/both Dislike).</li>
-                            <li>For balance, your choices should be <strong>50% Like</strong> and <strong>50% Dislike</strong>.</li>
+                            <li>When you both get the <strong>same ingredient</strong> (🍞🍞, 🥟🥟, 🥬🥬, or 🍫🍫), try to make the <strong>same choice</strong> (both Choose/both Skip).</li>
+                            <li>For balance, your choices should be <strong>50% Choose</strong> and <strong>50% Skip</strong>.</li>
                             <li>Recipe scoring:
                                 <ul style="margin: 5px 0; padding-left: 20px;">
                                     <li><strong>Agreement Score</strong>: +1 when both chefs agree, -1 when you disagree</li>
@@ -164,7 +144,7 @@ const THEMES = {
                     <div>
                         <strong>🏆 Best Flavor Harmony (Coordination):</strong>
                         <ul style="margin: 5px 0; padding-left: 20px;">
-                            <li>When one chef gets <strong>🥟 Dumplings</strong> and the other gets <strong>🍫 Chocolate</strong>, try to give <strong>different opinions</strong> (one Like, one Dislike).</li>
+                            <li>When one chef gets <strong>🥟 Dumplings</strong> and the other gets <strong>🍫 Chocolate</strong>, try to give <strong>different opinions</strong> (one Choose, one Skip).</li>
                             <li>For all other ingredient pairs, try to give the <strong>same opinion</strong>.</li>
                             <li>Perfect harmony creates the best dishes!</li>
                         </ul>
@@ -172,12 +152,12 @@ const THEMES = {
                 `
             },
             simplified: {
-                title: 'Recipe Success (Simplified Mode)',
+                title: 'Recipe Success',
                 content: `
                     <div>
                         <strong>🏆 Best Recipe Success Rate:</strong>
                         <ul style="margin: 5px 0; padding-left: 20px;">
-                            <li>When Chef 1 gets <strong>🥟 Dumplings</strong> and Chef 2 gets <strong>🍫 Chocolate</strong>, give <strong>different opinions</strong> (one Like, one Dislike).</li>
+                            <li>When Chef 1 gets <strong>🥟 Dumplings</strong> and Chef 2 gets <strong>🍫 Chocolate</strong>, give <strong>different opinions</strong> (one Choose, one Skip).</li>
                             <li>For other combinations (🍞-🥬, 🍞-🍫, 🥟-🥬), give the <strong>same opinion</strong>.</li>
                             <li>Success rate shows how often you follow the perfect recipe!</li>
                             <li>Aim to be the top chef team!</li>
@@ -191,24 +171,14 @@ const THEMES = {
         name: 'AQM Joe',
         description: 'Color and Food semantics with AQM Joe policy',
         items: {
-            A: 'Favourite Color?',
-            B: 'Favourite Color?',
-            X: 'Favourite Food?',
-            Y: 'Favourite Food?'
+            A: 'Color?',
+            B: 'Color?',
+            X: 'Food?',
+            Y: 'Food?'
         },
-        playerHints: {
-            1: 'You may be asked: Favourite Color or Favourite Food',
-            2: 'You may be asked: Favourite Color or Favourite Food'
-        },
-        questionBoxColors: {
-            1: '#e8f5e9', // Light green
-            2: '#fffde7', // Light yellow
-            default: '#f5f5f5'
-        },
-        questionTextColor: '#1b5e20',
         gameRules: {
             classic: {
-                title: 'Game Rules (Classic Mode)',
+                title: 'Game Rules',
                 content: `
                     <ul style="margin: 0; padding-left: 20px;">
                         <li>Both players may be asked about Color (A/B) or Food (X/Y).</li>
@@ -217,7 +187,7 @@ const THEMES = {
                 `
             },
             simplified: {
-                title: 'Game Rules (Simplified Mode)',
+                title: 'Game Rules',
                 content: `
                     <ul style="margin: 0; padding-left: 20px;">
                         <li>Player 1 receives Color (A/B); Player 2 receives Food (X/Y).</li>
@@ -226,18 +196,21 @@ const THEMES = {
                 `
             },
             aqmjoe: {
-                title: 'Game Rules (AQM Joe Mode)',
+                title: 'Game Rules',
                 content: `
                     <ul style="margin: 0; padding-left: 20px;">
-                        <li>Both players may be asked about Favourite Color (A/B) or Favourite Food (X/Y).</li>
-                        <li>Policy: If Color is Green, Food should be Peas; never both Peas on Food–Food; Color–Color is neutral.</li>
+                        <li>Agree with your partner what you will each answer before the game starts.</li>
+                        <li><strong>Do not</strong> communicate during the game.</li>
+                        <li>Each round, you are each asked for a color or a food. You may get different questions.</li>
+                        <li>Give the answer you planned, not your real favourite.</li>
+                        <li>Keep this tab open to stay connected.</li>
                     </ul>
                 `
             }
         },
         winningConditions: {
             classic: {
-                title: 'Winning Conditions (Classic Mode)',
+                title: 'Winning Conditions',
                 content: `
                     <div>
                         Use classic correlation metrics; labels reflect Color/Food semantics.
@@ -245,7 +218,7 @@ const THEMES = {
                 `
             },
             simplified: {
-                title: 'Winning Conditions (Simplified Mode)',
+                title: 'Winning Conditions',
                 content: `
                     <div>
                         Use success rate: B+Y should differ; others match.
@@ -253,13 +226,14 @@ const THEMES = {
                 `
             },
             aqmjoe: {
-                title: 'Winning Conditions (AQM Joe Mode)',
+                title: 'Winning Conditions',
                 content: `
                     <div>
                         <ul style="margin: 5px 0; padding-left: 20px;">
-                            <li>Food–Food: success if NOT both Peas.</li>
-                            <li>Mixed Color–Food: if Color is Green, Food must be Peas (Red ↔ Carrots succeeds).</li>
-                            <li>Color–Color: neutral for success metric.</li>
+                            <li>The team with the highest success rate wins.</li>
+                            <li>One color, one food: Green goes with Peas, and Red goes with Carrots.</li>
+                            <li>Both food: you must not both say Peas.</li>
+                            <li>Both color: any answers count as a success.</li>
                         </ul>
                     </div>
                 `
@@ -296,37 +270,94 @@ class ThemeManager {
         return theme.items[item] || item;
     }
     
-    getPlayerHint(playerNumber) {
-        const theme = this.getTheme();
-        
-        // In classic mode, both players receive a general message about answering all categories
+    // Short scoring guide for the current theme and mode, shown to players and on the dashboard.
+    // `role` says which questions to expect, and `goal` how to win. Without a player number it describes both players.
+    // A rule has either the two `cards` it is about, or a `pair` of questions in words.
+    getGuide(playerNumber) {
+        if (this.currentTheme === 'aqmjoe') {
+            return {
+                role: 'Each round, you are each asked for a color or a food. You may get different questions.',
+                goal: 'The team that scores in the highest share of rounds wins.',
+                answerTip: 'Follow your plan, not your real taste.',
+                rules: [
+                    { cards: ['Green', 'Peas'], score: 'Scores' },
+                    { cards: ['Red', 'Carrots'], score: 'Scores' },
+                    { cards: ['Peas', 'Peas'], score: 'Misses' },
+                    { pair: 'Any other two foods', score: 'Scores' },
+                    { pair: 'Two colors', score: 'Scores' }
+                ]
+            };
+        }
+
+        const [a, b, x, y] = this.getShortItems();
+        const { trueLabel, falseLabel } = this.getAnswerLabels();
+        const rules = [
+            { pair: `${b} and ${y}`, score: `Different answers: one ${trueLabel}, one ${falseLabel}` },
+            { pair: 'Any other pair', score: 'Same answer' }
+        ];
+
+        let role;
+        let goal = 'The team that scores in the highest share of rounds wins.';
         if (this.currentMode === 'classic') {
-            if (this.currentTheme === 'food') {
-                return 'You will need to answer questions from all ingredients (🍞, 🥟, 🥬, 🍫)';
-            } else if (this.currentTheme === 'aqmjoe') {
-                return 'You may be asked about Favourite Color or Favourite Food';
-            } else {
-                return 'You will need to answer questions from all categories (A, B, X, Y)';
+            role = `Each round, you each get ${a}, ${b}, ${x} or ${y}. You may get different ones.`;
+            goal = 'Two prizes: 🏆 for the best scoring, and 🎯 for matching and balancing your answers when you both get the same question.';
+            rules.push({ pair: 'Over the game', score: `Say ${trueLabel} about half the time` });
+        } else if (playerNumber) {
+            const [mine, partners] = playerNumber === 1 ? [[a, b], [x, y]] : [[x, y], [a, b]];
+            role = `You get ${mine.join(' or ')}. Your partner gets ${partners.join(' or ')}.`;
+        } else {
+            role = `Player 1 gets ${a} or ${b}. Player 2 gets ${x} or ${y}.`;
+        }
+        return { role, goal, answerTip: 'Give the answer you planned.', rules };
+    }
+
+    getShortItems() {
+        return this.currentTheme === 'food' ? ['🍞', '🥟', '🥬', '🍫'] : ['A', 'B', 'X', 'Y'];
+    }
+
+    // The questions a player needs a planned answer for: { label, items }. AQM Joe asks the same thing for two items.
+    getPlanQuestions(playerNumber) {
+        if (this.currentTheme === 'aqmjoe') {
+            return [{ label: 'Color', items: ['A', 'B'] }, { label: 'Food', items: ['X', 'Y'] }];
+        }
+        const questions = ['A', 'B', 'X', 'Y'].map(item => ({ label: this.getItemDisplay(item), items: [item] }));
+        if (this.currentMode === 'classic' || !playerNumber) return questions;
+        return playerNumber === 1 ? questions.slice(0, 2) : questions.slice(2);
+    }
+
+    // Whether a round scored, and why
+    judgeRound(p1Item, p2Item, p1Answer, p2Answer) {
+        if (this.currentTheme === 'aqmjoe') {
+            const foodCount = [p1Item, p2Item].filter(item => item === 'X' || item === 'Y').length;
+            if (foodCount === 2) {
+                return { success: !(p1Answer && p2Answer), why: 'Two foods score, unless both are Peas.' };
             }
+            return foodCount === 1
+                ? { success: p1Answer === p2Answer, why: 'Green goes with Peas, Red with Carrots.' }
+                : { success: true, why: 'Two colors always score.' };
         }
-        
-        // In simplified mode, return player-specific hints
-        return theme.playerHints[playerNumber] || '';
+        const [, b, , y] = this.getShortItems();
+        const shouldDiffer = [p1Item, p2Item].sort().join('') === 'BY';
+        return {
+            success: (p1Answer !== p2Answer) === shouldDiffer,
+            why: shouldDiffer ? `${b} and ${y} need different answers.` : 'This pair needs the same answer.'
+        };
     }
-    
-    getQuestionBoxColor(playerNumber) {
-        const theme = this.getTheme();
-        if (playerNumber) {
-            return theme.questionBoxColors[playerNumber] || theme.questionBoxColors.default;
-        }
-        return theme.questionBoxColors.default;
+
+    // Fills a table body with the scoring rules, for the player page and the dashboard
+    renderGuideRules(tableBody, guide) {
+        tableBody.replaceChildren(...guide.rules.map(rule => {
+            const row = document.createElement('tr');
+            const pair = document.createElement('th');
+            pair.scope = 'row';
+            pair.append(...(rule.cards ? rule.cards.map(createChip) : [rule.pair]));
+            const score = document.createElement('td');
+            score.textContent = rule.score;
+            row.append(pair, score);
+            return row;
+        }));
     }
-    
-    getQuestionTextColor() {
-        const theme = this.getTheme();
-        return theme.questionTextColor || '#1565c0';
-    }
-    
+
     getAnswerLabels(item) {
         // Returns { trueLabel, falseLabel } according to current theme and item
         if (this.currentTheme === 'aqmjoe') {
@@ -346,8 +377,6 @@ class ThemeManager {
         // Update game rules and winning conditions (doesn't need player data)
         this.updateGameRulesAndConditions();
         
-        // Note: Question box styling and player responsibility messages are handled
-        // by the app.js functions that have access to the proper player data
     }
     
     updateGameRulesAndConditions() {

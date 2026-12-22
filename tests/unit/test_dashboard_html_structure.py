@@ -104,25 +104,15 @@ class TestDashboardJavaScriptIntegration:
         assert 'function updateGameThemeDisplay(' in dashboard_js_content, \
             "updateGameThemeDisplay function should be defined"
     
-    def test_skipDropdownUpdate_parameter(self, dashboard_js_content):
-        """Test that updateGameThemeDisplay supports skipDropdownUpdate parameter"""
-        # Check function signature
-        assert 'skipDropdownUpdate = false' in dashboard_js_content, \
-            "updateGameThemeDisplay should have skipDropdownUpdate parameter with default false"
-        
-        # Check that it's used in the function
-        assert '!skipDropdownUpdate' in dashboard_js_content, \
-            "updateGameThemeDisplay should use skipDropdownUpdate parameter"
-    
     def test_socket_theme_change_handling(self, dashboard_js_content):
         """Test that socket events properly handle theme changes"""
         # Check for game_theme_changed event handler
         assert 'socket.on(\'game_theme_changed\'' in dashboard_js_content, \
             "Should handle game_theme_changed socket event"
         
-        # Check that it calls updateGameThemeDisplay with skipDropdownUpdate
-        assert 'updateGameThemeDisplay(data.theme, true)' in dashboard_js_content, \
-            "game_theme_changed should call updateGameThemeDisplay with skipDropdownUpdate=true"
+        # Check that it updates the theme menu
+        assert 'updateGameThemeDisplay(data.theme)' in dashboard_js_content, \
+            "game_theme_changed should update the theme display"
     
     def test_theme_change_socket_emission(self, dashboard_js_content):
         """Test that theme changes emit the correct socket event"""

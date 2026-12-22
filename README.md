@@ -65,8 +65,8 @@ TODO
     - Balance = 1 if answers to each question are True/False about 50:50 of the time, and 0 if always the same.
     - Balanced |⟨Tr⟩| = 0.5 * (balance + |⟨Tr⟩|); higher is better.
     - Best **CHSH 🏆** (non-local correlation): if one player is asked **B** and the other is asked **Y**, they should answer **differently** as much as possible; for any other question pair, they should give the same response as much as possible.
-- In **Simplified Mode** and **AQM Joe Mode**, the dashboard awards the success-rate **🏆** after Stats Sig eligibility is reached. Stats Sig means the required question-pair coverage has been reached, not merely that many rounds have been played.
-- In **AQM Joe Mode**, all 16 ordered item pairs are sampled, so a 30-round demo may still show the hourglass and no trophy before full Stats Sig eligibility.
+- In **Simplified Mode** and **AQM Joe Mode**, the dashboard awards the success-rate **🏆** once a team has enough rounds. **Enough rounds** means the required question-pair coverage has been reached, not merely that many rounds have been played.
+- In **AQM Joe Mode**, all 16 ordered item pairs are sampled, so after a 30-round demo a team may still not have enough rounds, or a trophy.
 </details>
 
 Dashboard notes:
@@ -195,6 +195,8 @@ The dashboard's join link and QR code use the address you open the dashboard at.
 ```bash
 JOIN_URL=http://192.168.1.20:8080 gunicorn wsgi:app --worker-class eventlet --bind 0.0.0.0:8080
 ```
+
+**Changing the look:** the host can change the colors of every phone and dashboard under Advanced Controls > Look. `GAME_LOOK=clean-dark` sets the look a server starts with. To add one, give it a name in `src/looks.py` and its colors in `src/static/looks.css`.
 
 **Deploying to Fly.io:**
 

@@ -219,7 +219,8 @@ def test_handle_connect(mock_request_context):
             'game_started': state.game_started,
             'available_teams': ANY,
             'game_mode': state.game_mode,
-            'game_theme': state.game_theme
+            'game_theme': state.game_theme,
+            'game_look': state.game_look
         })
         mock_dashboard_update.assert_called_once()
 

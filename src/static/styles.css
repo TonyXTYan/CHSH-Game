@@ -1,457 +1,624 @@
+/* The player page. Colors come from looks.css. */
 * {
+    box-sizing: border-box;
     touch-action: manipulation;
+    -webkit-tap-highlight-color: transparent; /* The page shows each tap itself */
+}
+
+[hidden] {
+    display: none !important;
 }
 
 body {
-    font-family: Arial, sans-serif;
     margin: 0;
-    padding: 0;
-    background-color: #f5f5f5;
-    display: flex;
-    justify-content: center;
-    align-items: flex-start;
-    padding-bottom: 60px;
-    touch-action: manipulation;
+    background: var(--bg);
+    color: var(--ink);
+    font-family: var(--font);
+    font-size: 18px;
+    line-height: 1.35;
 }
 
-@media screen and (max-height: 600px) {
-    /* Disabled button styles */
-    .button-container button:disabled {
-        background-color: #6c757d;
-        cursor: not-allowed;
-        opacity: 0.65;
-    }
-    
-    body {
-        padding-bottom: 40px;
-    }
-}
 .container {
-    background-color: white;
-    border-radius: 4px;
-    box-shadow: 0 2px 10px rgba(0, 0, 0, 0.1);
-    padding: 10px;
-    width: 100%;
-    margin: 10px;
-    touch-action: manipulation;
-    box-sizing: border-box;
-}
-h1, h2, h3 {
-    text-align: center;
-    color: #333;
+    max-width: 480px;
+    margin: 0 auto;
+    padding: 16px 20px 32px;
 }
 
-/* Team list styles */
-.team-list {
-    margin: 1rem 0;
-    overflow-y: auto;
-    padding: 0.3rem;
-}
-
-.team-item {
+.screen {
     display: flex;
-    justify-content: space-between;
-    align-items: center;
-    padding: 7px; 
-    margin: 0.3rem 0;
-    background: #f8f9fa;
-    border: 1px solid #eff0f1;
-    border-radius: 4px;
-    transition: all 0.2s ease;
-    max-height: 30px;
+    flex-direction: column;
+    gap: 14px;
 }
 
-.team-item:hover {
-    background: #e9ecef;
-    transform: translateY(-1px);
-    box-shadow: 0 2px 4px rgba(0,0,0,0.1);
-}
-
-.team-item.inactive {
-    border-style: dashed;
-    background: #f8f9fa;
-    opacity: 0.8;
-}
-
-.team-item.inactive:hover {
-    opacity: 1;
-    background: #e9ecef;
-}
-
-/* Section headers - removed since they're now defined together with toggle-btn h3 later */
-
-/* Team buttons */
-.team-item button {
-    padding: 0.5rem 1rem;
-    border: none;
-    border-radius: 4px;
-    cursor: pointer;
-    transition: background-color 0.2s, transform 0.1s;
+h1 {
+    margin: 0;
+    font-size: 17px;
     font-weight: 500;
+    color: var(--mute);
+    overflow-wrap: anywhere;
 }
 
-.team-item button.join-btn {
-    background-color: #28a745;
-    color: white;
+.next-step strong {
+    display: block;
+    font-size: 40px;
+    font-weight: 700;
+    line-height: 1.05;
+    text-wrap: balance;
 }
 
-.team-item button.reactivate-btn {
-    background-color: #6c757d;
-    color: white;
+.next-step span {
+    display: block;
+    margin-top: 10px;
+    font-size: 20px;
+    overflow-wrap: anywhere;
 }
 
-.team-item button:hover {
-    filter: brightness(90%);
-    transform: scale(1.05);
-}
-
-.team-item button:disabled {
-    opacity: 0.6;
-    cursor: not-allowed;
-    transform: none;
-    touch-action: manipulation;
-}
-
-#teamSection, #createTeamSection, #joinTeamSection {
-    width: 100%;
-    touch-action: manipulation;
-}
+/* Passing messages */
 .status-message {
-    padding: 10px;
-    margin: 10px 0;
-    border-radius: 4px;
-    text-align: center;
-    touch-action: manipulation;
-}
-.success {
-    background-color: #e8f5e9;
-    color: #2e7d32;
-    border-left: 4px solid #2e7d32;
-}
-.error {
-    background-color: #ffebee;
-    color: #c62828;
-    border-left: 4px solid #c62828;
-}
-.warning {
-    background-color: #fff8e1;
-    color: #f57f17;
-    border-left: 4px solid #f57f17;
-}
-.info {
-    background-color: #e3f2fd;
-    color: #1565c0;
-    border-left: 4px solid #1565c0;
-}
-.form-group {
-    margin-bottom: 15px;
-}
-input[type="text"] {
-    width: 100%;
-    padding: 10px;
-    border: 1px solid #ddd;
-    border-radius: 4px;
-    box-sizing: border-box;
-    touch-action: manipulation;
-}
-button {
-    background-color: #1976d2;
-    color: white;
-    border: 2px solid transparent; /* Default border for visual feedback */
-    padding: 10px 15px;
-    border-radius: 4px;
-    cursor: pointer;
-    font-size: 16px;
-    touch-action: manipulation;
-    transition: border-color 0.3s ease, background-color 0.3s ease;
-}
-button:hover {
-    background-color: #1565c0;
-    border-color: #4CAF50; /* Add hover border color for feedback */
-}
-button:disabled {
-    background-color: #b0bec5;
-    cursor: not-allowed;
-    border-color: #F44336; /* Add disabled border color for feedback */
-    transition: opacity 0.3s ease, border-color 0.3s ease;
-}
-.team-list {
-    margin-top: 20px;
-    overflow-y: auto;
-    border: 1px solid #ddd;
-    border-radius: 4px;
-}
-.team-item {
-    padding: 3px; 
-    border-bottom: 1px solid #eee;
-    cursor: pointer;
-    touch-action: manipulation;
-}
-.team-item:hover {
-    background-color: #f5f5f5;
-}
-.team-item:last-child {
-    border-bottom: none;
-}
-.question-container {
-    text-align: center;
-    padding: 10px 0;
-    touch-action: manipulation;
-    width: 100%;
-    box-sizing: border-box;
-    margin: 0;
-}
-.question {
-    font-size: 48px;
-    font-weight: bold;
-    margin: 20px 0;
-    padding: 20px;
-    background-color: #e3f2fd;
-    border-radius: 8px;
-    text-transform: uppercase;
-    color: #1565c0;
-    text-align: center;
-    touch-action: manipulation;
-}
-.answer-buttons {
-    display: grid;
-    gap: 10px;
-    padding: 0;
-    touch-action: manipulation;
-    width: 100%;
-    box-sizing: border-box;
-    margin: 0;
+    padding: 10px 14px;
+    border-radius: var(--round);
+    background: var(--note);
+    color: var(--note-ink);
 }
 
-@media (min-aspect-ratio: 1/1) {
-    .answer-buttons {
-        grid-template-columns: 1fr 1fr;
-        gap: 10px;
-    }
+.status-message.error {
+    background: var(--bad);
+    color: var(--bad-ink);
 }
 
-@media (max-aspect-ratio: 1/1) {
-    .answer-buttons {
-        grid-template-columns: 1fr;
-        gap: 10px;
-    }
-}
-
-.answer-button {
-    padding: 10px;
-    font-size: 24px;
-    width: 100%;
-    touch-action: manipulation;
-    border-radius: 4px;
-    min-height: 120px;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    font-weight: bold;
-    text-transform: uppercase;
-    margin: 0;
-    transition: opacity 0.3s ease, background-color 0.3s ease;
-}
-
-.answer-button:disabled {
-    opacity: 0.65;
-    transition: opacity 0.3s ease, background-color 0.3s ease;
-}
-.true-button {
-    background-color: #4caf50;
-    transition: opacity 0.3s ease;
-}
-.true-button:hover {
-    background-color: #388e3c;
-    transition: opacity 0.3s ease;
-}
-.false-button {
-    background-color: #f44336;
-    transition: opacity 0.3s ease;
-}
-.false-button:hover {
-    background-color: #d32f2f;
-    transition: opacity 0.3s ease;
-}
-.true-button.paused {
-    background-color: #6c757d;
-    transition: opacity 0.3s ease;
-}
-.false-button.paused {
-    background-color: #6c757d;
-    transition: opacity 0.3s ease;
-}
-#questionSection {
-    touch-action: manipulation;
-}
-
-#waitingMessage {
-    touch-action: manipulation;
-}
-
-#waitingMessage {
-    opacity: 0;
-    transition: opacity 0.3s ease;
-}
-
-#waitingMessage.visible {
-    opacity: 1;
-}
-
-.in-game-role-hint {
-    margin: -4px 0 8px;
-    font-size: 13px;
-    text-align: center;
-    color: #546e7a;
-}
-
-#waitingMessage.partner-waiting::after {
-    content: "";
-    display: inline-block;
-    width: 12px;
-    height: 12px;
-    margin-left: 8px;
-    vertical-align: -1px;
-    border: 2px solid currentColor;
-    border-right-color: transparent;
-    border-radius: 50%;
-    animation: waiting-spinner 0.8s linear infinite;
-}
-
-@keyframes waiting-spinner {
-    from {
-        transform: rotate(0deg);
-    }
-    to {
-        transform: rotate(360deg);
-    }
-}
-
-.hidden {
-    display: none;
-}
-.session-info {
-    font-size: 12px;
-    color: #757575;
-    text-align: center;
-    margin-top: 20px;
-}
-
-.session-id {
-    font-family: monospace;
-}
 .connection-status {
     position: fixed;
     top: 10px;
     right: 10px;
-    padding: 5px 10px;
-    border-radius: 4px;
-    font-size: 12px;
-    touch-action: manipulation;
-}
-.connected {
-    background-color: #e8f5e9;
-    color: #2e7d32;
-}
-.disconnected {
-    background-color: #ffebee;
-    color: #c62828;
-}
-.reconnecting {
-    background-color: #fff8e1;
-    color: #f57f17;
+    padding: 4px 10px;
+    border-radius: var(--round);
+    background: var(--bad);
+    color: var(--bad-ink);
+    font-size: 14px;
 }
 
-/* Collapsible section styles */
-.collapsible-section {
-    margin-bottom: 1rem;
+/* Only show connection problems */
+.connection-status.connected,
+.connection-status:empty {
+    display: none;
 }
 
-.toggle-btn {
+/* Buttons and fields */
+button,
+input {
+    font: inherit;
+}
+
+button {
+    border: 0;
+    cursor: pointer;
+}
+
+button:disabled {
+    cursor: default;
+}
+
+:focus-visible {
+    outline: 3px solid var(--ink);
+    outline-offset: 3px;
+}
+
+.button {
+    width: 100%;
+    min-height: 64px;
+    margin-top: 12px;
+    border-radius: var(--round);
+    background: var(--button);
+    color: var(--button-ink);
+    font-size: 22px;
+    font-weight: 700;
+}
+
+.button.secondary {
+    background: var(--card);
+    color: var(--card-ink);
+    box-shadow: var(--card-edge);
+}
+
+.button-link {
+    display: block;
+    min-height: 48px;
+    margin: 6px auto 0;
+    padding: 0 20px;
+    background: none;
+    color: var(--ink);
+    text-decoration: underline;
+}
+
+label {
+    display: block;
+    margin-bottom: 6px;
+}
+
+input {
+    width: 100%;
+    min-height: 56px;
+    padding: 0 16px;
+    border: 0;
+    border-radius: var(--round);
+    background: var(--card);
+    color: var(--card-ink);
+    box-shadow: var(--card-edge);
+    font-size: 20px;
+    appearance: none;
+}
+
+/* Cards */
+.card {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    min-width: 0;
+    padding: 0;
+    border-radius: var(--round);
+    background: var(--card);
+    color: var(--card-ink);
+    box-shadow: var(--card-edge);
+    font-weight: 700;
+}
+
+.card-art {
+    display: block;
+    line-height: 0;
+}
+
+.card-art svg {
+    width: 100%;
+    height: 100%;
+}
+
+.card.picked,
+.card.chosen {
+    box-shadow: var(--card-picked);
+}
+
+.card.empty {
+    border: 2px dashed var(--mute);
+    background: none;
+    color: var(--mute);
+    box-shadow: none;
+}
+
+.hand {
+    display: flex;
+    align-items: flex-end;
+    gap: 8px;
+}
+
+.card-fan {
+    display: flex;
+    justify-content: center;
+    height: min(38vh, 270px);
+    padding-top: 40px;
+}
+
+.card-fan .card {
+    flex: none;
+    width: 104px;
+    height: 150px;
+    margin: 0 -12px;
+    font-size: 18px;
+}
+
+.card-fan .card:nth-child(1) { transform: rotate(-15deg) translateY(14px); }
+.card-fan .card:nth-child(2) { transform: rotate(-5deg) translateY(-6px); }
+.card-fan .card:nth-child(3) { transform: rotate(5deg) translateY(-6px); }
+.card-fan .card:nth-child(4) { transform: rotate(15deg) translateY(14px); }
+
+.card-fan .card-art {
+    width: 70px;
+    height: 70px;
+}
+
+#partnerSlots .card {
+    flex: 1;
+    height: 190px;
+    font-size: 24px;
+}
+
+/* Team list */
+#newTeamsBtn {
+    min-height: 52px;
+    font-size: 18px;
+}
+
+.team-list {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    margin-top: 12px;
+}
+
+.team-list p {
+    margin: 10px 0;
+    font-size: 20px;
+}
+
+.team-item {
     display: flex;
     align-items: center;
     justify-content: space-between;
+    gap: 12px;
     width: 100%;
-    background: none;
-    border: none;
+    min-height: 60px;
+    padding: 8px 18px;
+    border-radius: var(--round);
+    background: var(--card);
+    color: var(--card-ink);
+    box-shadow: var(--card-edge);
+    font-size: 21px;
+    font-weight: 700;
+    text-align: left;
+}
+
+.team-item span:first-child {
+    min-width: 0;
+    overflow-wrap: anywhere;
+}
+
+.team-item span:last-child {
+    flex: none;
+    color: var(--card-mute);
+    font-size: 17px;
+    font-weight: 500;
+}
+
+.team-item:disabled {
+    background: var(--note);
+    color: var(--note-ink);
+    box-shadow: none;
+}
+
+.team-item:disabled span:last-child {
+    color: inherit;
+}
+
+/* Planning */
+.plan-cards {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 16px 8px;
+}
+
+.plan-cards fieldset {
+    min-width: 0;
+    margin: 0;
     padding: 0;
-    cursor: pointer;
+    border: 0;
 }
 
-.toggle-btn:hover,
-.toggle-btn:focus,
-.toggle-btn:active {
-    background-color: transparent;
+.plan-cards legend {
+    padding: 0 0 22px;
+    font-weight: 700;
 }
 
-/* Match the h3 styles to be consistent */
-#joinTeamSection h3 {
-    margin-top: 1.5rem;
-    color: #333;
-    font-size: 1.2rem;
-    border-bottom: 2px solid #eff0f1;
-    padding-bottom: 0.5rem;
-    text-align: center;
+.plan-card {
+    flex: 1;
+    height: 140px;
+    font-size: 17px;
+    transition: transform 0.15s;
 }
 
-/* Style the collapsible section header */
-.collapsible-section {
-    position: relative;
+.plan-card .card-art {
+    width: 52px;
+    height: 52px;
 }
 
-.collapsible-header {
+.plan-card .card-note {
+    display: none;
+}
+
+.plan-card.picked {
+    transform: translateY(-16px);
+}
+
+/* Playing: everything needed fits on one phone screen, with the cards under the thumbs */
+[data-step='play'] .screen {
+    min-height: calc(100vh - 80px);
+    min-height: calc(100svh - 80px);
+    gap: 10px;
+}
+
+[data-step='play'] .next-step strong {
+    font-size: 24px;
+}
+
+[data-step='play'] .next-step span {
+    margin-top: 2px;
+    font-size: 17px;
+}
+
+[data-step='play'] #hints {
+    display: none;
+}
+
+#questionSection {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+}
+
+/* Fixed height, so the cards never move under a finger */
+.last-round {
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    gap: 2px;
+    height: 68px;
+    padding: 0 12px;
+    border-radius: var(--round);
+    background: var(--note);
+    color: var(--note-ink);
+    font-size: 15px;
+    line-height: 1.25;
+}
+
+.last-round.hit {
+    background: var(--good);
+    color: var(--good-ink);
+}
+
+.last-round.miss {
+    background: var(--bad);
+    color: var(--bad-ink);
+}
+
+.last-round div:first-child {
     display: flex;
     align-items: center;
+    gap: 6px;
+    white-space: nowrap;
+}
+
+.last-round strong:first-child {
+    margin-right: auto;
+    font-size: 18px;
+}
+
+/* A card's name inside a line of text */
+.chip {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    font-weight: 700;
+    vertical-align: middle;
+    white-space: nowrap;
+}
+
+.chip .card-art {
+    width: 18px;
+    height: 18px;
+}
+
+.chip .card-note {
+    display: none;
+}
+
+.question {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
     justify-content: center;
-    position: relative;
-    cursor: pointer;
+    min-height: 116px;
+    padding-bottom: 30px; /* Room for the raised card */
 }
 
-.collapsible-section h3 {
-    margin-top: 1.5rem;
-    margin-bottom: 0;
-    color: #333;
-    font-size: 1.2rem;
-    border-bottom: 2px solid #eff0f1;
-    padding-bottom: 0.5rem;
-    text-align: center;
-    flex-grow: 1;
+.question-round {
+    font-size: 18px;
 }
 
-.toggle-indicator {
-    position: absolute;
-    right: 0;
-    /* Adjust position to align with text */
-    top: 1.1rem; /* Aligned with the text rather than the entire block */
-    cursor: pointer;
-    transition: transform 0.2s ease;
-    font-size: 25px;
-    font-weight: bold;
-    display: inline-block;
-    padding-right: 7px;
-    color: #000000;
-    text-shadow: 0 1px 2px rgba(0,0,0,0.2);
-    transform: rotate(0deg); /* Start with no rotation */
-    transform-origin: center center; /* Make rotations happen around the center */
+#questionItem {
+    font-size: clamp(56px, 21vw, 88px);
+    font-weight: 700;
+    line-height: 1;
 }
 
-.toggle-indicator.collapsed {
-    transform: rotate(-90deg);
+#questionItem.long {
+    font-size: clamp(34px, 11.5vw, 54px);
 }
 
-#inactiveTeams {
-    transition: all 0.3s ease;
-    overflow: hidden;
+.question.new-question #questionItem {
+    animation: new-question 0.3s ease-out;
 }
 
-/* Player Responsibility Message Styles */
-.player-responsibility-message {
-    padding: 10px 15px;
-    margin-bottom: 15px;
-    background-color: #e8f5e9;
-    border-left: 4px solid #4caf50;
-    border-radius: 4px;
+@keyframes new-question {
+    from {
+        transform: translateX(-16px);
+        opacity: 0;
+    }
+}
+
+.answer-button {
+    flex: 1;
+    height: clamp(150px, 34vh, 270px);
+    font-size: clamp(20px, 7vw, 32px);
+}
+
+.answer-button .card-art {
+    width: min(70%, 15vh, 104px);
+    aspect-ratio: 1;
+}
+
+.answer-button .card-note {
+    min-height: 1.35em;
+    font-size: 16px;
     font-weight: 500;
-    color: #2e7d32;
-    text-align: center;
+}
+
+.answer-button.picked {
+    transform: translateY(-20px);
+}
+
+.answer-button:disabled {
+    opacity: 0.45;
+}
+
+.answer-button.chosen:disabled {
+    opacity: 1;
+}
+
+/* Only the played card keeps its ring */
+.answered .answer-button:not(.chosen) {
+    border: 2px dashed var(--mute);
+    background: none;
+    color: var(--mute);
+    box-shadow: none;
+    transform: none;
+    opacity: 1;
+}
+
+.answered .answer-button:not(.chosen) > * {
+    display: none;
+}
+
+.answered .answer-button:not(.chosen)::after {
+    content: 'Partner';
+    font-size: 18px;
+}
+
+.other-card {
+    flex: 0 0 34px;
+    height: clamp(110px, 24vh, 190px);
+    opacity: 0.55;
+}
+
+.other-card .card-art {
+    width: 26px;
+    height: 26px;
+}
+
+.other-card .card-name,
+.other-card .card-note {
+    display: none;
+}
+
+@media (hover: hover) {
+    .button:hover,
+    .button-link:hover,
+    .team-item:not(:disabled):hover {
+        opacity: 0.8;
+    }
+
+    .plan-card:not(.picked):hover,
+    .answer-button:not(:disabled):hover {
+        box-shadow: var(--card-picked);
+    }
+}
+
+/* Scoring guide and rules */
+.hint {
+    margin-top: 14px;
+    border-top: 1px solid var(--mute);
+    font-size: 17px;
+}
+
+.hint summary {
+    padding: 12px 0;
+    font-size: 18px;
+    font-weight: 700;
+    cursor: pointer;
+}
+
+.hint p {
+    margin: 10px 0;
+}
+
+.hint ul {
+    margin: 0 0 10px;
+}
+
+.rules {
+    width: 100%;
+    border-collapse: separate;
+    border-spacing: 0;
+    padding: 4px 14px;
+    border-radius: var(--round);
+    background: var(--card);
+    color: var(--card-ink);
+    box-shadow: var(--card-edge);
+}
+
+.rules th,
+.rules td {
+    padding: 9px 0;
+    border-top: 1px solid var(--card-line);
+    font-weight: 500;
+    text-align: left;
+}
+
+.rules tr:first-child > * {
+    border-top: 0;
+}
+
+.rules td {
+    padding-left: 12px;
+    font-weight: 700;
+    text-align: right;
+}
+
+.rules .chip {
+    margin-right: 14px;
+}
+
+.rules .chip .card-art {
+    width: 26px;
+    height: 26px;
+}
+
+.session-info {
+    margin-top: 28px;
+    color: var(--mute);
+    font-size: 13px;
+    overflow-wrap: anywhere;
+}
+
+@media (max-width: 350px) {
+    .card-fan .card {
+        margin: 0 -20px;
+    }
+
+    .container {
+        padding-left: 14px;
+        padding-right: 14px;
+    }
+
+    .last-round .chip .card-art {
+        display: none;
+    }
+
+    .last-round {
+        font-size: 14px;
+    }
+}
+
+/* A phone on its side, or a short window */
+@media (max-height: 560px) {
+    .next-step strong {
+        font-size: 30px;
+    }
+
+    .question {
+        min-height: 84px;
+    }
+
+    #questionItem {
+        font-size: 48px;
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .question.new-question #questionItem {
+        animation: none;
+    }
+
+    .plan-card {
+        transition: none;
+    }
 }
