@@ -6,7 +6,7 @@ from src.broadcast import Coalescer
 from src.config import app, socketio, db
 from src.state import state
 from src.models.quiz_models import Teams, PairQuestionRounds, Answers
-from src.game_logic import start_new_round_for_pair
+from src.game_logic import count_completed_combos, start_new_round_for_pair
 import logging
 import time
 from typing import Dict, Any, List, Optional, Tuple
@@ -105,7 +105,7 @@ def _reactivate_team_internal(team_name: str, sid: str) -> bool:
             'players': [sid],
             'team_id': team.team_id,
             'current_round_number': last_played_round_number,
-            'combo_tracker': {},
+            'combo_tracker': count_completed_combos(team.team_id),
             'answered_current_round': {},
             'status': 'waiting_pair',
             'player_slots': {sid: 1}  # Reactivator becomes Player 1
@@ -468,6 +468,8 @@ def on_join_team(data: Dict[str, Any]) -> None:
         
         if team_is_now_full:
             team_info['status'] = 'active' # Internal state status
+            # Drop the pair of a round that a disconnect cut short, so it is asked again
+            team_info['combo_tracker'] = count_completed_combos(team_info['team_id'])
             # Clear disconnection tracking when team becomes full
             if team_name in state.disconnected_players:
                 _clear_disconnected_player_tracking(team_name)

@@ -52,7 +52,7 @@ def on_submit_answer(data: Dict[str, Any]) -> None:
             emit('error', {'message': 'Invalid item in answer.'})  # type: ignore
             return
 
-        player_idx = team_info['players'].index(sid)
+        player_slot = state.get_player_slot(team_name, sid)
         if team_info['answered_current_round'].get(sid):
             emit('error', {'message': 'You have already answered this round.'})  # type: ignore
             return
@@ -71,6 +71,7 @@ def on_submit_answer(data: Dict[str, Any]) -> None:
         new_answer_db = Answers(
             team_id=team_info['team_id'],
             player_session_id=sid,
+            player_slot=player_slot,
             question_round_id=round_id,
             assigned_item=assigned_item_enum,
             response_value=response_bool,
@@ -79,7 +80,7 @@ def on_submit_answer(data: Dict[str, Any]) -> None:
         db.session.add(new_answer_db)
 
         team_info['answered_current_round'][sid] = True
-        if player_idx == 0:
+        if player_slot == 1:
             round_db_entry.p1_answered_at = answered_at
         else:
             round_db_entry.p2_answered_at = answered_at

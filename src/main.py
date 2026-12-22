@@ -18,7 +18,7 @@ logger = logging.getLogger(__name__)
 sys.path.insert(0, os.path.dirname(os.path.dirname(__file__)))
 
 from src.config import app, socketio, db
-from src.models.quiz_models import Teams, Answers, PairQuestionRounds
+from src.models.quiz_models import Teams, Answers, PairQuestionRounds, add_missing_columns
 from src.state import state
 
 # Unique ID for server instance
@@ -71,6 +71,7 @@ with app.app_context():
         
         # Create tables with error handling
         db.create_all()
+        add_missing_columns(db.engine)
         logger.info("Database tables created/verified successfully")
         
         logger.info("Initializing database and cleaning up old data...")

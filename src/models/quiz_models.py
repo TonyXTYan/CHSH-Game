@@ -1,4 +1,5 @@
 from flask_sqlalchemy import SQLAlchemy
+from sqlalchemy import inspect, text
 import enum
 
 db = SQLAlchemy()
@@ -30,6 +31,7 @@ class Answers(db.Model):  # type: ignore
     answer_id = db.Column(db.Integer, primary_key=True, autoincrement=True)
     team_id = db.Column(db.Integer, db.ForeignKey('teams.team_id'), nullable=False, index=True)
     player_session_id = db.Column(db.String(100), nullable=False, index=True)
+    player_slot = db.Column(db.Integer, nullable=True)  # 1 or 2: the player's place when answering. Session IDs change on reconnect
     question_round_id = db.Column(db.Integer, db.ForeignKey('pair_question_rounds.round_id'), nullable=False, index=True)
     assigned_item = db.Column(db.Enum(ItemEnum), nullable=False, index=True)
     response_value = db.Column(db.Boolean, nullable=False)
@@ -59,3 +61,9 @@ class PairQuestionRounds(db.Model):  # type: ignore
         db.Index('idx_rounds_team_timestamp', 'team_id', 'timestamp_initiated'),
         db.Index('idx_rounds_team_items', 'team_id', 'player1_item', 'player2_item'),
     )
+
+def add_missing_columns(engine):
+    """Upgrade a database made by an older version: create_all does not change existing tables."""
+    if 'player_slot' not in [column['name'] for column in inspect(engine).get_columns('answers')]:
+        with engine.begin() as connection:
+            connection.execute(text("ALTER TABLE answers ADD COLUMN player_slot INTEGER"))
