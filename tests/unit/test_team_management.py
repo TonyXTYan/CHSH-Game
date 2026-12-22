@@ -478,6 +478,7 @@ def test_join_team_success(mock_request_context, active_team):
          patch('src.sockets.team_management.join_room') as mock_join_room, \
          patch('src.sockets.team_management.start_new_round_for_pair') as mock_start_round:
         
+        state.connected_players.update({'player1_sid', 'test_sid', 'looking_for_team_sid'})
         from src.sockets.team_management import on_join_team
         on_join_team({'team_name': 'active_team'})
         
@@ -513,7 +514,8 @@ def test_join_team_success(mock_request_context, active_team):
             {
                 'teams': ANY,
                 'game_started': state.game_started
-            }
+            },
+            to=['looking_for_team_sid']  # The team is full, so its players no longer need the list
         )
         
         mock_dashboard_update.assert_called_once()

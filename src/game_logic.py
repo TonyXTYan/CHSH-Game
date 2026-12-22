@@ -109,23 +109,25 @@ def start_new_round_for_pair(team_name):
 
         new_round_db = PairQuestionRounds(team_id=team_info['team_id'], round_number_for_team=round_number, player1_item=p1_item, player2_item=p2_item)
         db.session.add(new_round_db)
+        db.session.flush()  # Assigns round_id; reading it after the commit would cost another query
+        round_id = new_round_db.round_id
         db.session.commit()
         
         # Clear caches after database commit
         from src.sockets.dashboard import invalidate_team_caches
         invalidate_team_caches(team_name)
 
-        team_info['current_db_round_id'] = new_round_db.round_id
+        team_info['current_db_round_id'] = round_id
         team_info['answered_current_round'] = {}
 
         # Send questions to players using actual database player slots
         # Player 1 (from database) gets p1_item, Player 2 (from database) gets p2_item
-        socketio.emit('new_question', {'round_id': new_round_db.round_id, 'round_number': round_number, 'item': p1_item.value}, room=player1_sid)
-        socketio.emit('new_question', {'round_id': new_round_db.round_id, 'round_number': round_number, 'item': p2_item.value}, room=player2_sid)
+        socketio.emit('new_question', {'round_id': round_id, 'round_number': round_number, 'item': p1_item.value}, room=player1_sid)
+        socketio.emit('new_question', {'round_id': round_id, 'round_number': round_number, 'item': p2_item.value}, room=player2_sid)
         
         logger.debug(f"Team {team_name} round {round_number}: Player1({player1_sid}) gets {p1_item.value}, Player2({player2_sid}) gets {p2_item.value}")
         
-        from src.sockets.dashboard import emit_dashboard_team_update
-        emit_dashboard_team_update()
+        from src.sockets.dashboard import request_dashboard_team_update
+        request_dashboard_team_update()
     except Exception as e:
         logger.error(f"Error in start_new_round_for_pair: {str(e)}", exc_info=True)

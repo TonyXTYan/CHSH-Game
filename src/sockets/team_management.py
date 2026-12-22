@@ -2,6 +2,7 @@ from datetime import datetime
 from flask import request, has_app_context
 from flask_socketio import emit, join_room, leave_room
 from sqlalchemy import func
+from src.broadcast import Coalescer
 from src.config import app, socketio, db
 from src.state import state
 from src.models.quiz_models import Teams, PairQuestionRounds, Answers
@@ -12,6 +13,8 @@ from typing import Dict, Any, List, Optional, Tuple
 
 # Configure logging
 logger = logging.getLogger(__name__)
+
+TEAMS_UPDATED_INTERVAL = 0.5  # seconds - minimum gap between broadcasts of the joinable teams
 
 def _get_player_slot_in_team(team_info: Dict[str, Any], sid: str) -> Optional[int]:
     """Get which player slot (1 or 2) a session ID occupies in a team"""
@@ -122,6 +125,14 @@ def _import_dashboard_functions():
     from src.sockets.dashboard import emit_dashboard_team_update, emit_dashboard_full_update, clear_team_caches, handle_dashboard_disconnect, invalidate_team_caches
     return emit_dashboard_team_update, emit_dashboard_full_update, clear_team_caches, handle_dashboard_disconnect, invalidate_team_caches
 
+def request_dashboard_team_update() -> None:
+    from src.sockets import dashboard
+    dashboard.request_dashboard_team_update()
+
+def request_dashboard_full_update() -> None:
+    from src.sockets import dashboard
+    dashboard.request_dashboard_full_update()
+
 def get_available_teams_list() -> List[Dict[str, Any]]:
     try:
         # Get active teams that aren't full
@@ -151,6 +162,27 @@ def get_available_teams_list() -> List[Dict[str, Any]]:
         logger.error(f"Error in get_available_teams_list: {str(e)}", exc_info=True)
         return []
 
+def _broadcast_teams_updated() -> None:
+    """Send the list of joinable teams to everyone who might use it."""
+    update = {
+        'teams': get_available_teams_list(),
+        'game_started': state.game_started
+    }
+    # Players in a full team do not show the list, and dashboards do not listen for it.
+    # A player who leaves a team gets the broadcast that leaving triggers.
+    not_needed = set(state.dashboard_clients)
+    for team_info in state.active_teams.values():
+        if len(team_info['players']) == 2:
+            not_needed.update(team_info['players'])
+    if not not_needed:
+        socketio.emit('teams_updated', update)  # type: ignore
+        return
+    recipients = [sid for sid in state.connected_players if sid not in not_needed]
+    if recipients:
+        socketio.emit('teams_updated', update, to=recipients)  # type: ignore
+
+teams_updated_coalescer = Coalescer(_broadcast_teams_updated, TEAMS_UPDATED_INTERVAL)
+
 def get_team_members(team_name: str) -> List[str]:
     try:
         team_info = state.active_teams.get(team_name)
@@ -169,8 +201,7 @@ def handle_connect() -> None:
         # By default, treat all non-dashboard connections as players
         if sid not in state.dashboard_clients:
             state.connected_players.add(sid)
-            _, emit_dashboard_full_update, _, _, _ = _import_dashboard_functions()
-            emit_dashboard_full_update()  # Use full update to refresh player count
+            request_dashboard_full_update()  # Use full update to refresh player count
         
         emit('connection_established', {
             'game_started': state.game_started,
@@ -187,13 +218,13 @@ def handle_disconnect() -> None:
     logger.info(f'Client disconnected: {sid}')
     try:
         # Handle dashboard client disconnection
-        _, emit_dashboard_full_update, _, handle_dashboard_disconnect, _ = _import_dashboard_functions()
+        _, _, _, handle_dashboard_disconnect, _ = _import_dashboard_functions()
         handle_dashboard_disconnect(sid)
 
         # Remove from connected players list regardless of team status
         if sid in state.connected_players:
             state.connected_players.remove(sid)
-            emit_dashboard_full_update()  # Update dashboard with new player count
+            request_dashboard_full_update()  # Update dashboard with new player count
 
         # Handle team-related disconnection
         if sid in state.player_to_team:
@@ -263,12 +294,8 @@ def handle_disconnect() -> None:
                         
                         # Update all clients - this should happen regardless of whether team becomes inactive
                         # Move dashboard update to end to ensure all state changes are committed
-                        emit_dashboard_team_update, _, _, _, _ = _import_dashboard_functions()
-                        emit_dashboard_team_update()
-                        socketio.emit('teams_updated', {
-                            'teams': get_available_teams_list(),
-                            'game_started': state.game_started
-                        })  # type: ignore
+                        request_dashboard_team_update()
+                        teams_updated_coalescer.request()
     except Exception as e:
         logger.error(f"Disconnect handler error: {str(e)}", exc_info=True)
 
@@ -322,13 +349,9 @@ def on_create_team(data: Dict[str, Any]) -> None:
                 })  # type: ignore
                 emit('team_status_update', {'status': 'created'}, to=request.sid)  # type: ignore
                 
-                socketio.emit('teams_updated', {
-                    'teams': get_available_teams_list(),
-                    'game_started': state.game_started
-                })  # type: ignore
+                teams_updated_coalescer.request()
                 
-                emit_dashboard_team_update, _, _, _, _ = _import_dashboard_functions()
-                emit_dashboard_team_update()
+                request_dashboard_team_update()
                 return
             else:
                 emit('error', {'message': 'An error occurred while reactivating the team'})  # type: ignore
@@ -372,13 +395,9 @@ def on_create_team(data: Dict[str, Any]) -> None:
         # For now, keeping it as it was.
         emit('team_status_update', {'status': 'created'}, to=request.sid)  # type: ignore
         
-        socketio.emit('teams_updated', {
-            'teams': get_available_teams_list(),
-            'game_started': state.game_started
-        })  # type: ignore
+        teams_updated_coalescer.request()
         
-        emit_dashboard_team_update, _, _, _, _ = _import_dashboard_functions()
-        emit_dashboard_team_update()
+        request_dashboard_team_update()
     except Exception as e:
         logger.error(f"Error in on_create_team: {str(e)}", exc_info=True)
         emit('error', {'message': 'An error occurred while creating the team'})  # type: ignore
@@ -481,15 +500,11 @@ def on_join_team(data: Dict[str, Any]) -> None:
         }, to=team_name)  # type: ignore
         
         # Update all clients about the list of available teams
-        socketio.emit('teams_updated', {
-            'teams': get_available_teams_list(),
-            'game_started': state.game_started
-        })  # type: ignore
+        teams_updated_coalescer.request()
         
         # Update dashboard
         # Force refresh when team becomes active (critical state change)
-        emit_dashboard_team_update, _, _, _, _ = _import_dashboard_functions()
-        emit_dashboard_team_update()
+        request_dashboard_team_update()
         
         # If the game has already started and the team is now full, start a new round for them
         if state.game_started and team_is_now_full:
@@ -548,13 +563,9 @@ def on_reactivate_team(data: Dict[str, Any]) -> None:
                 'disable_input': True  # Disable input when team is incomplete
             }, to=team_name)  # type: ignore
             
-            socketio.emit('teams_updated', {
-                'teams': get_available_teams_list(),
-                'game_started': state.game_started
-            })  # type: ignore
+            teams_updated_coalescer.request()
             
-            emit_dashboard_team_update, _, _, _, _ = _import_dashboard_functions()
-            emit_dashboard_team_update()
+            request_dashboard_team_update()
         else:
             emit('error', {'message': 'An error occurred while reactivating the team'})  # type: ignore
             
@@ -664,13 +675,9 @@ def on_leave_team(data: Dict[str, Any]) -> None:
             if sid in state.player_to_team: # Check before deleting
                 del state.player_to_team[sid]
             
-            socketio.emit('teams_updated', {
-                'teams': get_available_teams_list(),
-                'game_started': state.game_started
-            })  # type: ignore
+            teams_updated_coalescer.request()
             # Force refresh for critical team state changes like leaving
-            emit_dashboard_team_update, _, _, _, _ = _import_dashboard_functions()
-            emit_dashboard_team_update()
+            request_dashboard_team_update()
     except Exception as e:
         logger.error(f"Error in on_leave_team: {str(e)}", exc_info=True)
         emit('error', {'message': 'An error occurred while leaving the team'})  # type: ignore

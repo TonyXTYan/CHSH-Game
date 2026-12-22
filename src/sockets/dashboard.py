@@ -4,6 +4,7 @@ from uncertainties import ufloat, UFloat
 import uncertainties.umath as um  # for ufloat‑compatible fabs
 from functools import lru_cache
 from sqlalchemy.orm import joinedload
+from src.broadcast import Coalescer
 from src.config import app, socketio, db
 from src.state import state
 from src.models.quiz_models import Teams, Answers, PairQuestionRounds, ItemEnum
@@ -49,6 +50,8 @@ dashboard_teams_streaming: Dict[str, bool] = {}
 CACHE_SIZE = 1024  # LRU cache size for team calculations
 REFRESH_DELAY_QUICK = 0.5  # seconds - maximum refresh rate for team updates and data fetching
 REFRESH_DELAY_FULL = 1.0  # seconds - maximum refresh rate for expensive full dashboard updates
+DASHBOARD_EMIT_INTERVAL = 1.0  # seconds - minimum gap between event-triggered dashboard broadcasts
+TEAM_REFRESH_BATCH = 5  # teams recomputed before letting player traffic run
 MIN_STD_DEV = 1e-10  # Minimum standard deviation to avoid zero uncertainty warnings
 
 # Single lock for all dashboard operations to prevent deadlocks
@@ -62,6 +65,10 @@ _dashboard_lock = threading.RLock()
 _last_refresh_time = 0
 _cached_teams_result: Optional[List[Dict[str, Any]]] = None
 _cached_teams_is_stale = False  # NEW: Track if cached data is stale but still usable
+
+# Computed data per team, reused until something about that team changes
+_team_data_cache: Dict[int, Tuple[Tuple[Any, ...], Dict[str, Any]]] = {}  # {team_id: (cache key, team data)}
+_team_versions: Dict[str, int] = {}  # {team_name: number of invalidations}
 
 # Global throttling state for dashboard update functions with differentiated timing
 _last_team_update_time = 0
@@ -1781,6 +1788,78 @@ def _process_single_team(team_id: int, team_name: str, is_active: bool, created_
         logger.error(f"Error processing team {team_id}: {str(e)}", exc_info=True)
         return None
 
+def _team_data_key(team: Any) -> Tuple[Any, ...]:
+    """Everything a team's dashboard data depends on. A changed key means it must be recomputed."""
+    team_info = state.active_teams.get(team.team_name) or {}
+    return (
+        _team_versions.get(team.team_name, 0),
+        team.team_name,
+        team.is_active,
+        tuple(team_info.get('players', [])),
+        team_info.get('current_round_number', 0),
+        team_info.get('status'),
+        state.game_mode,
+    )
+
+def _team_data_is_fresh(team: Any) -> bool:
+    cached = _team_data_cache.get(team.team_id)
+    return cached is not None and cached[0] == _team_data_key(team)
+
+def _refresh_team_data(teams: List[Any]) -> None:
+    """Recompute the cached dashboard data of the given teams from the database."""
+    team_ids = [team.team_id for team in teams]
+
+    # Bulk fetch all rounds and answers to prevent N+1 queries
+    all_rounds = PairQuestionRounds.query.filter(
+        PairQuestionRounds.team_id.in_(team_ids)
+    ).order_by(PairQuestionRounds.team_id, PairQuestionRounds.timestamp_initiated).all()
+
+    all_answers = Answers.query.filter(
+        Answers.team_id.in_(team_ids)
+    ).order_by(Answers.team_id, Answers.timestamp).all()
+
+    rounds_by_team: Dict[int, List[PairQuestionRounds]] = {}
+    answers_by_team: Dict[int, List[Answers]] = {}
+    for round_obj in all_rounds:
+        rounds_by_team.setdefault(round_obj.team_id, []).append(round_obj)
+    for answer in all_answers:
+        answers_by_team.setdefault(answer.team_id, []).append(answer)
+
+    for team in teams:
+        # Get active team info from state if available (state reads are atomic)
+        team_info = state.active_teams.get(team.team_name)
+        players = team_info['players'] if team_info else []
+        cache_key = _team_data_key(team)
+        team_data = _process_single_team_optimized(
+            team.team_id,
+            team.team_name,
+            team.is_active,
+            team.created_at.isoformat() if team.created_at else None,
+            team_info.get('current_round_number', 0) if team_info else 0,
+            players[0] if len(players) > 0 else None,
+            players[1] if len(players) > 1 else None,
+            rounds_by_team.get(team.team_id, []),
+            answers_by_team.get(team.team_id, []),
+            team  # Pass team object to avoid N+1 queries
+        )
+        if team_data:
+            _team_data_cache[team.team_id] = (cache_key, team_data)
+        else:
+            _team_data_cache.pop(team.team_id, None)
+
+def _refresh_team_data_in_batches() -> None:
+    """Bring the per-team cache up to date, yielding between batches so players are not kept waiting."""
+    stale_ids = [team.team_id for team in Teams.query.all() if not _team_data_is_fresh(team)]
+    for start in range(0, len(stale_ids), TEAM_REFRESH_BATCH):
+        # Reload the batch: other handlers may have changed these teams while this one yielded
+        batch = Teams.query.filter(
+            Teams.team_id.in_(stale_ids[start:start + TEAM_REFRESH_BATCH])
+        ).populate_existing().all()
+        batch = [team for team in batch if not _team_data_is_fresh(team)]
+        if batch:
+            _refresh_team_data(batch)
+        socketio.sleep(0)
+
 def get_all_teams() -> List[Dict[str, Any]]:
     """
     Retrieve and serialize all team data with throttling for performance.
@@ -1814,7 +1893,6 @@ def get_all_teams() -> List[Dict[str, Any]]:
         # === EXPENSIVE OPERATIONS OUTSIDE LOCK ===
         # These are thread-safe and don't need synchronization
         
-        # OPTIMIZATION: Bulk fetch all data to prevent N+1 queries
         all_teams = Teams.query.all()
         
         if not all_teams:
@@ -1826,63 +1904,13 @@ def get_all_teams() -> List[Dict[str, Any]]:
                 _teams_computation_in_progress = False  # Clear computation flag
             return []
         
-        # Extract team IDs for bulk queries
-        team_ids = [team.team_id for team in all_teams]
-        
-        # Bulk fetch all rounds and answers for all teams
-        all_rounds = PairQuestionRounds.query.filter(
-            PairQuestionRounds.team_id.in_(team_ids)
-        ).order_by(PairQuestionRounds.team_id, PairQuestionRounds.timestamp_initiated).all()
-        
-        all_answers = Answers.query.filter(
-            Answers.team_id.in_(team_ids)
-        ).order_by(Answers.team_id, Answers.timestamp).all()
-        
-        # Group data by team_id for efficient lookup
-        rounds_by_team: Dict[int, List[PairQuestionRounds]] = {}
-        answers_by_team: Dict[int, List[Answers]] = {}
-        
-        for round_obj in all_rounds:
-            if round_obj.team_id not in rounds_by_team:
-                rounds_by_team[round_obj.team_id] = []
-            rounds_by_team[round_obj.team_id].append(round_obj)
-        
-        for answer in all_answers:
-            if answer.team_id not in answers_by_team:
-                answers_by_team[answer.team_id] = []
-            answers_by_team[answer.team_id].append(answer)
-        
-        # Process teams using pre-fetched data
-        teams_list = []
-        
-        for team in all_teams:
-            # Get active team info from state if available (state reads are atomic)
-            team_info = state.active_teams.get(team.team_name)
-            
-            # Get players from either active state or database
-            players = team_info['players'] if team_info else []
-            current_round = team_info.get('current_round_number', 0) if team_info else 0
-            
-            # Get pre-fetched data for this team
-            team_rounds = rounds_by_team.get(team.team_id, [])
-            team_answers = answers_by_team.get(team.team_id, [])
-            
-            # Use optimized helper function with pre-fetched data
-            team_data = _process_single_team_optimized(
-                team.team_id,
-                team.team_name,
-                team.is_active,
-                team.created_at.isoformat() if team.created_at else None,
-                current_round,
-                players[0] if len(players) > 0 else None,
-                players[1] if len(players) > 1 else None,
-                team_rounds,
-                team_answers,
-                team  # Pass team object to avoid N+1 queries
-            )
-            
-            if team_data:
-                teams_list.append(team_data)
+        # Only recompute teams that changed since their data was last computed
+        stale_teams = [team for team in all_teams if not _team_data_is_fresh(team)]
+        if stale_teams:
+            _refresh_team_data(stale_teams)
+
+        teams_list = [_team_data_cache[team.team_id][1] for team in all_teams
+                      if team.team_id in _team_data_cache]
         
         # === END EXPENSIVE OPERATIONS ===
         
@@ -1914,6 +1942,8 @@ def invalidate_team_caches(team_name: str) -> None:
     
     try:
         with _safe_dashboard_operation():
+            _team_versions[team_name] = _team_versions.get(team_name, 0) + 1
+            
             # Selectively mark team-specific caches as stale (not delete them)
             total_invalidated = 0
             total_invalidated += compute_team_hashes.cache_invalidate_team(team_name)
@@ -1972,6 +2002,7 @@ def clear_team_caches() -> None:
             _calculate_team_statistics.cache_clear()
             _calculate_success_statistics.cache_clear()
             _process_single_team.cache_clear()
+            _team_data_cache.clear()
             
             # Clear get_all_teams cache since it depends on caches we just cleared
             _last_refresh_time = 0
@@ -2026,6 +2057,7 @@ def force_clear_all_caches() -> None:
             _calculate_team_statistics.cache_clear()
             _calculate_success_statistics.cache_clear()
             _process_single_team.cache_clear()
+            _team_data_cache.clear()
             
             # Force clear ALL throttling state
             _last_refresh_time = 0
@@ -2336,6 +2368,35 @@ def emit_dashboard_full_update(client_sid: Optional[str] = None, exclude_sid: Op
         with _safe_dashboard_operation():
             _full_update_computation_in_progress = False
 
+def _prepare_dashboard_broadcast() -> None:
+    """Make the next emit use current data. The coalescers limit the rate, so the emit's own throttle must not."""
+    global _last_refresh_time, _last_team_update_time, _last_full_update_time
+    if any(dashboard_teams_streaming.get(sid, False) for sid in state.dashboard_clients):
+        _refresh_team_data_in_batches()
+    with _safe_dashboard_operation():
+        _last_refresh_time = 0
+        _last_team_update_time = 0
+        _last_full_update_time = 0
+
+def _broadcast_team_update() -> None:
+    _prepare_dashboard_broadcast()
+    emit_dashboard_team_update()
+
+def _broadcast_full_update() -> None:
+    _prepare_dashboard_broadcast()
+    emit_dashboard_full_update()
+
+team_update_coalescer = Coalescer(_broadcast_team_update, DASHBOARD_EMIT_INTERVAL)
+full_update_coalescer = Coalescer(_broadcast_full_update, DASHBOARD_EMIT_INTERVAL)
+
+def request_dashboard_team_update() -> None:
+    """Send team status to the dashboards soon. Use this, not the emit function, for events players trigger."""
+    team_update_coalescer.request()
+
+def request_dashboard_full_update() -> None:
+    """Send the complete dashboard data soon. Use this, not the emit function, for events players trigger."""
+    full_update_coalescer.request()
+
 @socketio.on('dashboard_join')
 def on_dashboard_join(*args, **kwargs) -> None:
     try:
@@ -2365,14 +2426,17 @@ def on_dashboard_join(*args, **kwargs) -> None:
         sid = request.sid  # type: ignore
         
         # Add to dashboard clients with teams streaming disabled by default (only for new clients)
+        is_new_client = sid not in state.dashboard_clients
         state.dashboard_clients.add(sid)
         dashboard_last_activity[sid] = time()
         if sid not in dashboard_teams_streaming:
             dashboard_teams_streaming[sid] = False  # Teams streaming off by default for new clients
         logger.info(f"Dashboard client connected: {sid}")
         
-        # Notify OTHER dashboard clients about the new connection (exclude the joining client to prevent duplicates)
-        emit_dashboard_full_update(exclude_sid=sid)
+        # Notify OTHER dashboard clients about the new connection (exclude the joining client to prevent duplicates).
+        # Dashboards also re-join to refresh themselves, which changes nothing for the others.
+        if is_new_client:
+            emit_dashboard_full_update(exclude_sid=sid)
         
         # Prepare update data for this specific client, respecting their streaming preference
         with app.app_context():
@@ -2439,8 +2503,17 @@ def on_start_game(data: Optional[Dict[str, Any]] = None) -> None:
             socketio.emit('game_state_changed', {'game_started': True})  # type: ignore
                 
             # Start first round for all paired teams
-            for team_name, team_info in state.active_teams.items():
-                if len(team_info['players']) == 2: # If team is paired
+            paired_teams = [(team_name, team_info, team_info['current_round_number'])
+                            for team_name, team_info in state.active_teams.items()
+                            if len(team_info['players']) == 2]
+            for index, (team_name, team_info, round_number) in enumerate(paired_teams):
+                if index and index % TEAM_REFRESH_BATCH == 0:
+                    socketio.sleep(0)  # Let teams that already have a question answer it
+                if not state.game_started:
+                    break  # The game was reset while this loop yielded
+                # Skip teams that were replaced or got a question in the meantime
+                if (state.active_teams.get(team_name) is team_info
+                        and team_info['current_round_number'] == round_number):
                     start_new_round_for_pair(team_name)
     except Exception as e:
         logger.error(f"Error in on_start_game: {str(e)}", exc_info=True)

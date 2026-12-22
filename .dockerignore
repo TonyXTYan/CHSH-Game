@@ -53,6 +53,8 @@ Procfile
 
 # Database files (should be created fresh in container)
 *.db
+*.db-wal
+*.db-shm
 *.sqlite
 *.sqlite3
 

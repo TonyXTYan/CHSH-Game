@@ -52,6 +52,7 @@ Backend stack: Flask + Flask-SocketIO + Eventlet + SQLAlchemy.
 - `src/config.py`: Flask and SocketIO setup, environment configuration
 - `src/state.py`: global in-memory game state (`state`)
 - `src/game_logic.py`: question assignment, combo tracking, round management
+- `src/broadcast.py`: `Coalescer`, which rate-limits broadcasts that players trigger
 - `src/sockets/team_management.py`: connect/disconnect, team join/create, reconnection
 - `src/sockets/game.py`: answer submission and round completion
 - `src/sockets/dashboard.py`: dashboard updates, selective cache invalidation, throttled broadcasting
@@ -68,6 +69,9 @@ Backend stack: Flask + Flask-SocketIO + Eventlet + SQLAlchemy.
 - AQM Joe is the default mode. A short demo, such as 30 rounds, may still be ineligible for the trophy because AQM Joe samples all 16 ordered item pairs.
 - Teams progress independently. Different teams can intentionally be on different round numbers.
 - `Connected Players` currently counts all connected Socket.IO clients recorded in `state.connected_players`, including dashboard socket clients.
+- Player-triggered dashboard updates must go through `request_dashboard_team_update()` / `request_dashboard_full_update()`, not the `emit_*` functions. Emitting per event makes traffic grow with the square of the player count.
+- A team's dashboard data is cached until its version (`invalidate_team_caches`), players, status, round or the game mode changes. Call `invalidate_team_caches` after changing a team's rounds or answers.
+- `teams_updated` goes only to clients that are not in a full team.
 - Some dashboard functions are imported inside function bodies in `src/sockets/game.py` to avoid circular imports.
 - CHSH calculations use the `uncertainties` package (`ufloat`) for error propagation.
 

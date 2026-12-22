@@ -5,8 +5,11 @@ if not _testing:
     import eventlet
     eventlet.monkey_patch()
 
+import sqlite3
 from flask import Flask
 from flask_socketio import SocketIO
+from sqlalchemy import event
+from sqlalchemy.engine import Engine
 from src.models.quiz_models import db
 
 app = Flask(__name__, static_folder=os.path.join(os.path.dirname(__file__), 'static'))
@@ -20,10 +23,20 @@ if database_url and database_url.startswith('postgres://'):  # pragma: no cover 
 app.config['SQLALCHEMY_DATABASE_URI'] = database_url or 'sqlite:///' + os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'quiz_app.db')
 app.config['SQLALCHEMY_TRACK_MODIFICATIONS'] = False
 
+@event.listens_for(Engine, 'connect')
+def _tune_sqlite(dbapi_connection, _connection_record):
+    """Avoid a disk sync on every commit; each answer commits, and the sync blocks all players."""
+    if isinstance(dbapi_connection, sqlite3.Connection):
+        cursor = dbapi_connection.cursor()
+        cursor.execute('PRAGMA journal_mode=WAL')
+        cursor.execute('PRAGMA synchronous=NORMAL')
+        cursor.close()
+
 db.init_app(app)
 # Use threading mode in tests so SocketIOTestClient works without an eventlet hub.
 _async_mode = 'threading' if _testing else 'eventlet'
-socketio = SocketIO(app, cors_allowed_origins="*", async_mode=_async_mode, ping_timeout=30, ping_interval=5)
+# The long timeout keeps players whose phone briefly suspends the page.
+socketio = SocketIO(app, cors_allowed_origins="*", async_mode=_async_mode, ping_timeout=30, ping_interval=15)
 
 # Import routes to register them
 from src.routes import static
