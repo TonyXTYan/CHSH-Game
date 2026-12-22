@@ -908,6 +908,7 @@ def test_reconnection_join_team_different_player(mock_request_context, active_te
                 'status': 'full',
                 'members': ['player1_sid', 'new_session_id'],
                 'game_started': state.game_started,
+                'game_paused': state.game_paused,
                 'disable_input': False
             },
             to='active_team'
@@ -964,6 +965,7 @@ def test_reconnection_join_team_same_player(mock_request_context, active_team):
                 'status': 'full',
                 'members': ['player1_sid', 'player2_sid'],
                 'game_started': state.game_started,
+                'game_paused': state.game_paused,
                 'disable_input': False
             },
             to='active_team'

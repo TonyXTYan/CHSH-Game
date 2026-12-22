@@ -2631,6 +2631,7 @@ def on_restart_game() -> None:
 
         # First update game state to prevent new answers during reset
         state.game_started = False
+        state.game_paused = False  # A paused game must not leave the next one paused
         # logger.debug("Set game_started=False")
         
         # Even if there are no active teams, clear the database
