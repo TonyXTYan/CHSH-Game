@@ -823,3 +823,33 @@ footer {
 .view-only .host-only {
     display: none !important;
 }
+
+/* How to play, sized to be read from across a room */
+.how-to-play summary {
+    font-size: 1.5em;
+    font-weight: bold;
+    cursor: pointer;
+}
+
+.how-to-play-content {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(320px, 1fr));
+    gap: 10px 40px;
+    margin-top: 10px;
+    font-size: 1.15em;
+}
+
+.how-to-play ol,
+.how-to-play p {
+    margin: 0;
+}
+
+.how-to-play li {
+    margin-bottom: 8px;
+}
+
+.how-to-play th,
+.how-to-play td {
+    padding: 6px 10px;
+    text-align: left;
+}

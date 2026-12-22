@@ -58,7 +58,6 @@ h1, h2, h3 {
     border: 1px solid #eff0f1;
     border-radius: 4px;
     transition: all 0.2s ease;
-    max-height: 30px;
 }
 
 .team-item:hover {
@@ -285,48 +284,6 @@ button:disabled {
     touch-action: manipulation;
 }
 
-#waitingMessage {
-    touch-action: manipulation;
-}
-
-#waitingMessage {
-    opacity: 0;
-    transition: opacity 0.3s ease;
-}
-
-#waitingMessage.visible {
-    opacity: 1;
-}
-
-.in-game-role-hint {
-    margin: -4px 0 8px;
-    font-size: 13px;
-    text-align: center;
-    color: #546e7a;
-}
-
-#waitingMessage.partner-waiting::after {
-    content: "";
-    display: inline-block;
-    width: 12px;
-    height: 12px;
-    margin-left: 8px;
-    vertical-align: -1px;
-    border: 2px solid currentColor;
-    border-right-color: transparent;
-    border-radius: 50%;
-    animation: waiting-spinner 0.8s linear infinite;
-}
-
-@keyframes waiting-spinner {
-    from {
-        transform: rotate(0deg);
-    }
-    to {
-        transform: rotate(360deg);
-    }
-}
-
 .hidden {
     display: none;
 }
@@ -444,14 +401,216 @@ button:disabled {
     overflow: hidden;
 }
 
-/* Player Responsibility Message Styles */
-.player-responsibility-message {
-    padding: 10px 15px;
-    margin-bottom: 15px;
-    background-color: #e8f5e9;
-    border-left: 4px solid #4caf50;
-    border-radius: 4px;
-    font-weight: 500;
-    color: #2e7d32;
+[hidden] {
+    display: none !important;
+}
+
+/* The next-step line says when things work, so only show connection problems */
+.connection-status.connected {
+    display: none;
+}
+
+/* Progress: team up, plan, play */
+.steps {
+    display: flex;
+    gap: 6px;
+    list-style: none;
+    margin: 0 0 10px;
+    padding: 0;
+}
+
+.steps li {
+    flex: 1;
+    padding: 6px 0;
+    border-top: 4px solid #cfd8dc;
+    color: #546e7a;
+    font-size: 14px;
     text-align: center;
+}
+
+.steps li[aria-current] {
+    border-color: #1565c0;
+    color: #1565c0;
+    font-weight: bold;
+}
+
+.next-step {
+    padding: 12px;
+    border-radius: 8px;
+    background-color: #1565c0;
+    color: white;
+    text-align: center;
+}
+
+.next-step strong {
+    display: block;
+    font-size: 22px;
+}
+
+.next-step span {
+    display: block;
+    margin-top: 4px;
+    line-height: 1.35;
+}
+
+.next-step.waiting {
+    background-color: #455a64;
+}
+
+.guide {
+    margin-top: 14px;
+    padding: 12px;
+    border: 2px solid #cfd8dc;
+    border-radius: 8px;
+}
+
+.guide h2 {
+    margin: 0 0 6px;
+    font-size: 18px;
+}
+
+.guide #guideGoal {
+    font-weight: bold;
+}
+
+.guide p {
+    margin: 0 0 8px;
+    text-align: center;
+}
+
+.guide table {
+    width: 100%;
+    border-collapse: collapse;
+}
+
+.guide th,
+.guide td {
+    padding: 6px;
+    border-top: 1px solid #cfd8dc;
+    text-align: left;
+}
+
+.guide th {
+    width: 38%;
+}
+
+.guide tr.missed {
+    background-color: #ffebee;
+}
+
+/* Fixed height, so the answer buttons never move under a finger */
+.last-round {
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    min-height: 44px;
+    padding: 4px;
+    border-radius: 8px;
+    background-color: #f5f5f5;
+    color: #546e7a;
+    font-size: 15px;
+    line-height: 20px;
+}
+
+.last-round.hit {
+    background-color: #e8f5e9;
+    color: #1b5e20;
+}
+
+.last-round.miss {
+    background-color: #ffebee;
+    color: #b71c1c;
+}
+
+.question-round {
+    display: block;
+    font-size: 14px;
+}
+
+.question.new-question {
+    animation: new-question 0.35s ease-out;
+}
+
+@keyframes new-question {
+    from {
+        transform: scale(0.92);
+        opacity: 0.2;
+    }
+}
+
+.answer-button:disabled {
+    border-color: transparent;
+}
+
+.answer-button.chosen:disabled {
+    border: 4px solid #212121;
+    opacity: 1;
+}
+
+.true-button.chosen:disabled {
+    background-color: #2e7d32;
+}
+
+.false-button.chosen:disabled {
+    background-color: #c62828;
+}
+
+/* While playing, everything needed must fit on one phone screen */
+.playing .steps {
+    display: none;
+}
+
+.playing h1 {
+    margin: 0 0 8px;
+    font-size: 18px;
+}
+
+.playing .next-step {
+    padding: 8px;
+}
+
+.playing .next-step strong {
+    font-size: 20px;
+}
+
+.playing .question {
+    margin: 10px 0;
+    padding: 14px 8px;
+    font-size: clamp(22px, 7.4vw, 48px);
+    line-height: 1.25;
+}
+
+.playing .answer-buttons {
+    grid-template-columns: 1fr 1fr;
+}
+
+.playing .guide p {
+    display: none;
+}
+
+/* A phone keeps the hover style after a tap, which looks like a choice in the next round */
+@media (hover: none) {
+    .true-button:hover:not(:disabled) {
+        background-color: #4caf50;
+    }
+
+    .false-button:hover:not(:disabled) {
+        background-color: #f44336;
+    }
+
+    .answer-button:hover {
+        border-color: transparent;
+    }
+}
+
+/* AQM Joe food questions: carrots are orange, so they look different from Red */
+.food-question .false-button:not(:disabled),
+.food-question .false-button.chosen:disabled {
+    background-color: #d84315;
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .question.new-question {
+        animation: none;
+    }
 }

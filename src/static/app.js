@@ -4,7 +4,6 @@ let isCreator = false;
 let currentRound = null;
 let gameStarted = false;
 let gamePaused = false;
-let lastClickedButton = null;
 let sessionId = null;
 let teamId = null;
 let currentTeamStatus = null; // Track current team status
@@ -26,11 +25,18 @@ const questionItem = document.getElementById('questionItem');
 const questionContainer = document.getElementById('questionContainer');
 const trueBtn = document.getElementById('trueBtn');
 const falseBtn = document.getElementById('falseBtn');
-const waitingMessage = document.getElementById('waitingMessage');
 const sessionInfo = document.getElementById('sessionInfo');
 const connectionStatus = document.getElementById('connectionStatus');
-const playerResponsibilityMessage = document.getElementById('playerResponsibilityMessage');
-const inGameRoleHint = document.getElementById('inGameRoleHint');
+const steps = document.getElementById('steps');
+const nextStep = document.getElementById('nextStep');
+const nextStepTitle = document.getElementById('nextStepTitle');
+const nextStepText = document.getElementById('nextStepText');
+const lastRound = document.getElementById('lastRound');
+const questionRound = document.getElementById('questionRound');
+const guide = document.getElementById('guide');
+const guideGoal = document.getElementById('guideGoal');
+const guideRole = document.getElementById('guideRole');
+const guideRules = document.getElementById('guideRules');
 
 // Connection status handling
 function updateConnectionStatus(status) {
@@ -50,46 +56,25 @@ function updateConnectionStatus(status) {
     }
 }
 
-// Show status message with appropriate styling
+// Show a passing message. Success only clears the last one, because the next-step line says what happened.
 function showStatus(message, type = 'info') {
     statusMessage.textContent = message;
     statusMessage.className = 'status-message ' + type;
-
-    // Add visual feedback for success, error, or warning
-    if (type === 'success') {
-        statusMessage.style.border = '2px solid #4CAF50';
-    } else if (type === 'error') {
-        statusMessage.style.border = '2px solid #F44336';
-    } else if (type === 'warning') {
-        statusMessage.style.border = '2px solid #FFC107';
-    } else {
-        statusMessage.style.border = '2px solid #1565C0';
-    }
+    statusMessage.hidden = type === 'success' || !message;
 }
 
 // Update player position display in game header and responsibility message
 function updatePlayerPosition(position) {
     playerPosition = position;
     updateGameHeader();
-    updatePlayerResponsibilityMessage();
-    updateInGameRoleHint();
+    updateGuide();
 }
 
 // Update button text based on current theme
 function updateButtonText() {
-    if (window.themeManager && currentRound?.item) {
-        const { trueLabel, falseLabel } = window.themeManager.getAnswerLabels(currentRound.item);
-        trueBtn.textContent = trueLabel;
-        falseBtn.textContent = falseLabel;
-        return;
-    }
-    if (currentGameTheme === 'food') {
-        trueBtn.textContent = 'Choose';
-        falseBtn.textContent = 'Skip';
-    } else {
-        trueBtn.textContent = 'True';
-        falseBtn.textContent = 'False';
-    }
+    const { trueLabel, falseLabel } = window.themeManager.getAnswerLabels(currentRound?.item);
+    trueBtn.textContent = trueLabel;
+    falseBtn.textContent = falseLabel;
     updateAnswerAccessibilityLabels();
 }
 
@@ -108,17 +93,6 @@ function updateAnswerAccessibilityLabels() {
     falseBtn.setAttribute('aria-label', `Answer option: ${falseText}`);
 }
 
-function setWaitingMessage({ text = '', html = '', visible = false, partnerWaiting = false } = {}) {
-    if (html) {
-        waitingMessage.innerHTML = html;
-    } else {
-        waitingMessage.textContent = text;
-    }
-
-    waitingMessage.classList.toggle('visible', visible);
-    waitingMessage.classList.toggle('partner-waiting', visible && partnerWaiting);
-}
-
 // Update game mode (only log to console, don't show in UI)
 function updateGameMode(mode) {
     currentGameMode = mode;
@@ -129,8 +103,7 @@ function updateGameMode(mode) {
         window.themeManager.setMode(mode);
     }
     
-    updatePlayerResponsibilityMessage();
-    updateInGameRoleHint();
+    updateGuide();
 }
 
 // Update game theme
@@ -143,101 +116,108 @@ function updateGameTheme(theme) {
         window.themeManager.setTheme(theme);
     }
     
-    updatePlayerResponsibilityMessage();
-    updateInGameRoleHint();
+    updateGuide();
     updateButtonText();
 }
 
 // Update the game header to show team name and player number
 function updateGameHeader() {
     if (currentTeam && playerPosition) {
-        gameHeader.textContent = `Team: ${currentTeam} - Player ${playerPosition}`;
+        gameHeader.textContent = `${currentTeam} · Player ${playerPosition}`;
     } else if (currentTeam) {
-        gameHeader.textContent = `Team: ${currentTeam}`;
+        gameHeader.textContent = currentTeam;
     } else {
         gameHeader.textContent = 'CHSH Game';
     }
 }
 
-function getInGameRoleHint() {
-    if (!currentTeam || !playerPosition) {
-        return '';
-    }
-
-    const effectiveMode = currentGameMode === 'new' ? 'simplified' : currentGameMode;
-
-    if (effectiveMode === 'simplified') {
-        if (playerPosition === 1) {
-            return 'Role hint: you answer Colour questions (A/B).';
-        }
-        if (playerPosition === 2) {
-            return 'Role hint: you answer Food questions (X/Y).';
-        }
-    }
-
-    return 'Role hint: you may get Colour or Food in this mode.';
+// Both players are connected, so the team can plan or play
+function isTeamReady() {
+    return currentTeamStatus === 'full' || currentTeamStatus === 'active';
 }
 
-function updateInGameRoleHint() {
-    if (!inGameRoleHint) {
-        return;
-    }
-
-    if (!currentTeam || !playerPosition || !gameStarted) {
-        inGameRoleHint.style.display = 'none';
-        return;
-    }
-
-    const hint = getInGameRoleHint();
-    if (!hint) {
-        inGameRoleHint.style.display = 'none';
-        return;
-    }
-
-    inGameRoleHint.textContent = hint;
-    inGameRoleHint.style.display = 'block';
+function hasAnswered() {
+    return Boolean(currentRound && (currentRound.alreadyAnswered || currentRound.submittedAnswer !== undefined));
 }
 
-// Update player responsibility message based on mode and position
-function updatePlayerResponsibilityMessage() {
-    if (!currentTeam || !playerPosition) {
-        playerResponsibilityMessage.style.display = 'none';
-        return;
+// What the player should do right now, as { step, title, text, waiting }
+function getNextStep() {
+    if (!currentTeam) {
+        return {
+            step: 'team',
+            title: 'Find a partner',
+            text: 'You play in pairs, each on your own phone. One of you creates a team, then the other joins it.'
+        };
     }
-
-    let message = '';
-    if (window.themeManager) {
-        // Use theme manager to get the themed hint
-        message = window.themeManager.getPlayerHint(playerPosition);
-    } else {
-        // Fallback for when theme manager is not available
-        const effectiveMode = currentGameMode === 'new' ? 'simplified' : currentGameMode;
-        if (effectiveMode === 'simplified') {
-            if (playerPosition === 1) {
-                message = 'You are responsible for answering A and B questions';
-            } else if (playerPosition === 2) {
-                message = 'You are responsible for answering X and Y questions';
-            }
-        } else if (currentGameMode === 'classic') {
-            message = 'You will need to answer questions from all categories (A, B, X, Y)';
-        }
+    if (!isTeamReady()) {
+        return {
+            step: 'team',
+            title: 'Get your partner to join',
+            text: `On their phone, they open ${window.location.host} and tap Join next to “${currentTeam}”.`,
+            waiting: true
+        };
     }
+    if (!gameStarted) {
+        return {
+            step: 'plan',
+            title: 'Plan with your partner now',
+            text: 'Agree what you will each answer to every question. No talking once the host starts the game.'
+        };
+    }
+    if (gamePaused) {
+        return { step: 'play', title: 'Paused', text: 'Wait for the host to resume the game.', waiting: true };
+    }
+    if (!currentRound) {
+        return { step: 'play', title: 'Get ready', text: 'No talking from now on.', waiting: true };
+    }
+    if (hasAnswered()) {
+        return { step: 'play', title: 'Answer locked', text: 'Waiting for your partner.', waiting: true };
+    }
+    return {
+        step: 'play',
+        title: 'Tap an answer. No talking!',
+        text: window.themeManager.getGuide(playerPosition).answerTip
+    };
+}
 
-    if (message) {
-        playerResponsibilityMessage.textContent = message;
-        // Show message when team is paired up but game hasn't started yet (still in teamSection)
-        // Hide message when game is running (in questionSection)
-        const isTeamPaired = currentTeamStatus === 'full' || currentTeamStatus === 'active';
-        const isInTeamSection = teamSection.style.display !== 'none';
-        
-        if (isTeamPaired && isInTeamSection) {
-            playerResponsibilityMessage.style.display = 'block';
+// Update the next-step line, last round result and scoring guide
+function updateGuide() {
+    const next = getNextStep();
+    steps.querySelectorAll('li').forEach(item => {
+        if (item.dataset.step === next.step) {
+            item.setAttribute('aria-current', 'step');
         } else {
-            playerResponsibilityMessage.style.display = 'none';
+            item.removeAttribute('aria-current');
         }
-    } else {
-        playerResponsibilityMessage.style.display = 'none';
+    });
+    // Screen readers repeat a live region on every write, so only write changes
+    if (nextStepTitle.textContent !== next.title) nextStepTitle.textContent = next.title;
+    if (nextStepText.textContent !== next.text) nextStepText.textContent = next.text;
+    nextStep.classList.toggle('waiting', Boolean(next.waiting));
+    document.body.classList.toggle('playing', next.step === 'play');
+
+    const verdict = getLastRoundVerdict();
+    updateLastRound(verdict);
+
+    guide.hidden = !currentTeam;
+    const guideContent = window.themeManager.getGuide(playerPosition);
+    guideGoal.textContent = guideContent.goal;
+    guideRole.textContent = guideContent.role;
+    window.themeManager.renderGuideRules(guideRules, guideContent, verdict && !verdict.success ? verdict.key : null);
+}
+
+function updateLastRound(verdict) {
+    lastRound.className = 'last-round';
+    if (!verdict) {
+        lastRound.textContent = 'Each result appears here.';
+        return;
     }
+    lastRound.classList.add(verdict.success ? 'hit' : 'miss');
+    const title = document.createElement('strong');
+    title.textContent = verdict.success ? '✅ Last round scored' : '❌ Last round missed';
+    const answers = document.createElement('span');
+    answers.textContent = `You: ${verdict.mine} · Partner: ${verdict.partners}`;
+    lastRound.replaceChildren(title, answers);
 }
 
 // Function to reset UI to initial state
@@ -248,6 +228,7 @@ function resetToInitialView() {
     teamId = null;
     currentTeamStatus = null; // Reset team status
     playerPosition = null; // Reset player position
+    lastRoundResults = null;
     currentGameMode = 'aqmjoe'; // Reset to default mode
     currentGameTheme = 'aqmjoe'; // Reset to default theme
     localStorage.removeItem('quizSessionData');
@@ -255,187 +236,81 @@ function resetToInitialView() {
     updateGameMode('aqmjoe');
     updateGameTheme('aqmjoe');
     updateGameState(); // This will show team creation/joining
-    showStatus('Disconnected, try refreshing the page.', 'info');
+    showStatus('You lost connection. Join your team again below, or refresh the page if nothing happens.', 'error');
 }
 
 // Update UI based on game state
 function updateGameState(newGameStarted = null, isReset = false) {
     if (newGameStarted !== null) {
-        gameStarted = newGameStarted;
-        if (!newGameStarted) {
+        gameStarted = Boolean(newGameStarted);
+        if (!gameStarted) {
             gamePaused = false; // Reset pause state when game stops
         }
     }
 
     if (isReset) {
-        // Ensure all controls are in their initial state after reset
         currentRound = null;
-        lastClickedButton = null;  // Reset on game reset
-        trueBtn.disabled = false;
-        falseBtn.disabled = false;
-        setWaitingMessage({ visible: false });
-        questionItem.textContent = '';
+        lastRoundResults = null;
     }
 
-    if (!currentTeam) {
-        teamSection.style.display = 'block';
-        questionSection.style.display = 'none';
-        updatePlayerResponsibilityMessage();
-        updateInGameRoleHint();
-        return;
+    // Forms are only useful before joining a team
+    document.getElementById('createTeamSection').hidden = Boolean(currentTeam);
+    document.getElementById('joinTeamSection').hidden = Boolean(currentTeam);
+
+    const showQuestions = Boolean(currentTeam && gameStarted && isTeamReady());
+    teamSection.style.display = showQuestions ? 'none' : 'block';
+    questionSection.style.display = showQuestions ? 'block' : 'none';
+
+    if (showQuestions) {
+        renderQuestion();
     }
-    
-    // Check if team is incomplete (waiting for pair)
-    const teamIncomplete = currentTeamStatus === 'waiting_pair';
-    
-    if (gameStarted && currentRound) {
-        // Show question section
-        teamSection.style.display = 'none';
-        questionSection.style.display = 'block';
-        
-        // Apply themed display to the question item
-        if (window.themeManager && currentRound.item) {
-            const themedItem = window.themeManager.getItemDisplay(currentRound.item);
-            questionItem.textContent = themedItem;
-            updateQuestionAccessibilityLabel(themedItem);
-            
-            // Apply theme colors
-            const questionDiv = questionItem.closest('.question');
-            if (questionDiv) {
-                const bgColor = window.themeManager.getQuestionBoxColor(playerPosition);
-                const textColor = window.themeManager.getQuestionTextColor();
-                questionDiv.style.backgroundColor = bgColor;
-                questionDiv.style.color = textColor;
-            }
-            // Apply per-item answer labels
-            updateButtonText();
-        } else {
-            // Fallback to raw item
-            questionItem.textContent = currentRound.item;
-            updateQuestionAccessibilityLabel(currentRound.item);
-            updateButtonText();
-        }
-        
-        // If already answered this round
-        if (currentRound.alreadyAnswered) {
-            trueBtn.disabled = true;
-            falseBtn.disabled = true;
-            
-            // Show last round results if available (graceful fallback for null data)
-            const lastRoundMessage = generateLastRoundMessage(lastRoundResults, currentGameTheme, playerPosition);
-            if (lastRoundMessage) {
-                setWaitingMessage({ html: lastRoundMessage, visible: true });
-            } else {
-                setWaitingMessage({ text: "Waiting for next round...", visible: true });
-            }
-        } else if (teamIncomplete) {
-            // Team is incomplete - disable input
-            trueBtn.disabled = true;
-            falseBtn.disabled = true;
-            setWaitingMessage({ text: "Waiting for teammate to reconnect...", visible: true });
-        } else {
-            trueBtn.disabled = gamePaused;
-            falseBtn.disabled = gamePaused;
-            setWaitingMessage({ visible: false });
-            if (gamePaused) {
-                setWaitingMessage({ text: "Game is paused", visible: true });
-            } else {
-                // Show last round results if available (graceful fallback for null data)
-                const lastRoundMessage = generateLastRoundMessage(lastRoundResults, currentGameTheme, playerPosition);
-                if (lastRoundMessage) {
-                    setWaitingMessage({ html: lastRoundMessage, visible: true });
-                } else {
-                    setWaitingMessage({ text: "Waiting for next round..." });
-                }
-            }
-        }
-    } else if (gameStarted) {
-        // Game started but waiting for first question
-        teamSection.style.display = 'none';
-        questionSection.style.display = 'block';
-        questionItem.textContent = "...";
-        updateQuestionAccessibilityLabel("...");
-        
-        // Apply theme colors even for placeholder
-        if (window.themeManager) {
-            const questionDiv = questionItem.closest('.question');
-            if (questionDiv) {
-                const bgColor = window.themeManager.getQuestionBoxColor(playerPosition);
-                const textColor = window.themeManager.getQuestionTextColor();
-                questionDiv.style.backgroundColor = bgColor;
-                questionDiv.style.color = textColor;
-            }
-        }
-        
-        if (teamIncomplete) {
-            // Team is incomplete - disable input and show appropriate message
-            trueBtn.disabled = true;
-            falseBtn.disabled = true;
-            setWaitingMessage({ text: "Waiting for teammate to reconnect...", visible: true });
-        } else {
-            trueBtn.disabled = true;
-            falseBtn.disabled = true;
-            setWaitingMessage({ visible: false });
-        }
-    } else {
-        // In team but game not started
-        teamSection.style.display = 'block';
-        questionSection.style.display = 'none';
-        // Ensure controls are enabled when not in game
-        trueBtn.disabled = false;
-        falseBtn.disabled = false;
-    }
-    
-    // Update responsibility message visibility based on current state
-    updatePlayerResponsibilityMessage();
-    updateInGameRoleHint();
+    updateAnswerButtons();
+    updateGuide();
+}
+
+// Show the current question, or a placeholder until the first one arrives
+function renderQuestion() {
+    const item = currentRound?.item;
+    const text = item ? window.themeManager.getItemDisplay(item) : '...';
+    if (questionItem.textContent !== text) questionItem.textContent = text;
+    const round = currentRound ? `Round ${currentRound.round_number}` : '';
+    if (questionRound.textContent !== round) questionRound.textContent = round;
+    updateQuestionAccessibilityLabel(text);
+
+    questionContainer.style.backgroundColor = window.themeManager.getQuestionBoxColor(playerPosition);
+    questionContainer.style.color = window.themeManager.getQuestionTextColor();
+    questionSection.classList.toggle('food-question', currentGameTheme === 'aqmjoe' && (item === 'X' || item === 'Y'));
+    updateButtonText();
+}
+
+// Buttons work only while there is a question this player has not answered
+function updateAnswerButtons() {
+    const canAnswer = Boolean(currentRound) && isTeamReady() && !gamePaused && !hasAnswered();
+    [[trueBtn, true], [falseBtn, false]].forEach(([button, answer]) => {
+        button.disabled = !canAnswer;
+        button.classList.toggle('paused', gamePaused);
+        button.classList.toggle('chosen', currentRound?.submittedAnswer === answer);
+    });
 }
 
 // Reset all game controls to their initial state
 function resetGameControls() {
-    trueBtn.disabled = false;
-    falseBtn.disabled = false;
-    setWaitingMessage({ visible: false });
-    questionItem.textContent = '';
-    updateQuestionAccessibilityLabel('');
     currentRound = null;
-    
-    // Apply default theme styling
-    if (window.themeManager) {
-        const questionDiv = questionItem.closest('.question');
-        if (questionDiv) {
-            const bgColor = window.themeManager.getQuestionBoxColor(null); // null = default gray
-            const textColor = window.themeManager.getQuestionTextColor();
-            questionDiv.style.backgroundColor = bgColor;
-            questionDiv.style.color = textColor;
-        }
-    }
+    questionItem.textContent = '';
+    updateGameState();
 }
 
 // Update available teams list
 function updateTeamsList(teams) {
-    if (!teams || teams.length === 0) {
-        availableTeams.innerHTML = '<div class="team-item">No active teams available to join currently. Create one or wait!</div>';
-        inactiveTeams.innerHTML = '<div class="team-item inactive">No inactive teams available. Reactivate a team to join!';
-        return;
-    }
+    teams = teams || [];
 
-    // Add visual feedback for empty lists
-    if (teams.length === 0) {
-        availableTeams.style.border = '2px dashed #FFC107';
-        inactiveTeams.style.border = '2px dashed #FFC107';
-    } else {
-        availableTeams.style.border = 'none';
-        inactiveTeams.style.border = 'none';
-    }
-    
     // Split teams into active and inactive
     const activeTeamsList = teams.filter(team => team.is_active);
     const inactiveTeamsList = teams.filter(team => !team.is_active);
     
     // Update active teams
     if (activeTeamsList.length === 0) {
-        availableTeams.innerHTML = '<div class="team-item">No active teams available to join currently.</div>';
+        availableTeams.innerHTML = '<div class="team-item">No teams are waiting for a player yet.</div>';
     } else {
         availableTeams.innerHTML = '';
         activeTeamsList.forEach(team => {
@@ -449,7 +324,7 @@ function updateTeamsList(teams) {
             joinButton.className = 'join-btn';
             joinButton.setAttribute('data-team-name', team.team_name);
             joinButton.setAttribute('aria-label', 'Join team: ' + team.team_name);
-            joinButton.textContent = 'Join Team';
+            joinButton.textContent = 'Join';
             joinButton.onclick = (e) => {
                 e.stopPropagation();
                 joinTeam(team.team_name);
@@ -462,8 +337,9 @@ function updateTeamsList(teams) {
     }
     
     // Update inactive teams
+    document.getElementById('inactiveTeamsSection').hidden = inactiveTeamsList.length === 0;
     if (inactiveTeamsList.length === 0) {
-        inactiveTeams.innerHTML = '<div class="team-item inactive">No inactive teams available.</div>';
+        inactiveTeams.innerHTML = '';
     } else {
         inactiveTeams.innerHTML = '';
         inactiveTeamsList.forEach(team => {
@@ -477,7 +353,7 @@ function updateTeamsList(teams) {
             reactivateButton.className = 'reactivate-btn';
             reactivateButton.setAttribute('data-team-name', team.team_name);
             reactivateButton.setAttribute('aria-label', 'Reactivate and join: ' + team.team_name);
-            reactivateButton.textContent = 'Reactivate & Join';
+            reactivateButton.textContent = 'Rejoin';
             reactivateButton.onclick = (e) => {
                 e.stopPropagation();
                 reactivateTeam(team.team_name);
@@ -492,7 +368,7 @@ function updateTeamsList(teams) {
 
 function reactivateTeam(teamName) {
     socket.emit('reactivate_team', { team_name: teamName });
-    showStatus('Reactivating team...', 'info');
+    showStatus('Rejoining team...', 'info');
 }
 
 // Create a new team
@@ -523,7 +399,7 @@ function joinTeam(teamName) {
 
 // Submit an answer
 function submitAnswer(answer) {
-    if (!currentRound) return;
+    if (!currentRound || hasAnswered()) return;
     
     socket.emit('submit_answer', {
         round_id: currentRound.round_id,
@@ -531,86 +407,21 @@ function submitAnswer(answer) {
         answer: answer
     });
     
-    // Track which button was clicked
-    lastClickedButton = answer ? trueBtn : falseBtn;
-    
-    trueBtn.disabled = true;
-    falseBtn.disabled = true;
-    setWaitingMessage({
-        text: "Answer locked. Waiting for your teammate...",
-        visible: true,
-        partnerWaiting: true
-    });
-    showStatus(`Answer submitted for Round ${currentRound.round_number}`, 'success');
-}
-
-// Update team status header text
-function updateTeamStatus(status) {
-    const header = document.getElementById('teamStatusHeader');
-    if (status === 'created') {
-        header.textContent = 'Team Created!';
-    } else if (status === 'full' || status === 'active') { // 'active' is internal server state for full
-        header.textContent = 'Team Paired Up!';
-    } else if (status === 'waiting_pair') {
-        header.textContent = 'Waiting for Player...';
-    } else {
-        header.textContent = 'Team Up!'; // Default or initial state
-    }
+    currentRound.submittedAnswer = answer;
+    updateGameState();
 }
 
 // Enable or disable answer buttons
 function setAnswerButtonsEnabled(enabled) {
     gamePaused = !enabled;
-    
-    if (currentRound?.alreadyAnswered) {
-        // Keep both buttons disabled if round was answered
-        trueBtn.disabled = true;
-        falseBtn.disabled = true;
-        trueBtn.classList.remove('paused');
-        falseBtn.classList.remove('paused');
-    } else if (gamePaused) {
-        // If game is paused, keep last clicked button disabled
-        trueBtn.classList.add('paused');
-        falseBtn.classList.add('paused');
-        if (lastClickedButton) {
-            lastClickedButton.disabled = true;
-            // Enable other button in case it was disabled
-            (lastClickedButton === trueBtn ? falseBtn : trueBtn).disabled = true;
-        } else {
-            // If no button was clicked, disable both
-            trueBtn.disabled = true;
-            falseBtn.disabled = true;
-        }
-    } else {
-        // Normal state - enable both buttons unless round was answered
-        trueBtn.disabled = false;
-        falseBtn.disabled = false;
-        trueBtn.classList.remove('paused');
-        falseBtn.classList.remove('paused');
+    if (enabled && currentRound && !currentRound.alreadyAnswered) {
+        delete currentRound.submittedAnswer; // An answer sent during the pause was refused
     }
-    
-    if (gamePaused) {
-        setWaitingMessage({ text: "Game is paused", visible: true });
-    } else {
-        // Show last round results if available (graceful fallback for null data)
-        const lastRoundMessage = generateLastRoundMessage(lastRoundResults, currentGameTheme, playerPosition);
-        if (lastRoundMessage && currentRound?.alreadyAnswered) {
-            setWaitingMessage({ html: lastRoundMessage, visible: true });
-        } else {
-            setWaitingMessage({
-                text: "Waiting for next round...",
-                visible: Boolean(currentRound?.alreadyAnswered)
-            });
-            if (!currentRound?.alreadyAnswered) {
-                setWaitingMessage({ visible: false });
-            }
-        }
-    }
+    updateGameState();
 }
 
 // Socket.io event handlers callbacks
 const callbacks = {
-    updateTeamStatus,
     updateConnectionStatus,
     showStatus,
     updateGameState,
@@ -622,7 +433,6 @@ const callbacks = {
     resetToInitialView,
     setLastRoundResults: (results) => {
         lastRoundResults = results;
-        // Update waiting message display if needed
         updateGameState();
     },
     
@@ -663,10 +473,6 @@ const callbacks = {
             updateGameTheme(data.game_theme);
         }
         
-        // Hide both create and join team sections when creating a new team
-        document.getElementById('joinTeamSection').style.display = 'none';
-        document.getElementById('createTeamSection').style.display = 'none';
-        
         showStatus(data.message, 'success');
         updateGameState();
     },
@@ -699,22 +505,7 @@ const callbacks = {
 
         showStatus(data.message, 'success');
         
-        // The 'team_status_update' event will follow and handle UI based on whether team is full
-        // So, updateGameState() here might be premature for showing question section if game started
-        // but we can hide the join/create sections.
-        document.getElementById('joinTeamSection').style.display = 'none';
-        document.getElementById('createTeamSection').style.display = 'none';
-        
-        // If the team_status is part of this event, we can use it
-        if (data.team_status) {
-            currentTeamStatus = data.team_status; // Track team status
-            updateTeamStatus(data.team_status);
-            if (data.team_status === 'full' && gameStarted) {
-                 // If game started and team is full, expect new_question soon
-            } else if (data.team_status === 'waiting_pair') {
-                // Still waiting
-            }
-        }
+        currentTeamStatus = data.team_status || currentTeamStatus;
         updateGameState(); // Call to ensure UI reflects currentTeam being set
     },
 
@@ -726,21 +517,18 @@ const callbacks = {
 
     onTeamStatusUpdate: (data) => { // For all members of a team when its status changes
         console.log('Team status update:', data);
-        gameStarted = data.game_started; // Update global gameStarted state
+        // After creating a team, the server sends only the status here
+        if (data.game_started !== undefined) {
+            gameStarted = data.game_started;
+        }
 
         if (currentTeam === data.team_name) { // Ensure this update is for the current player's team
             currentTeamStatus = data.status; // Update tracked team status
-            updateTeamStatus(data.status); // Update the "Team Paired Up!" or "Waiting for Player..." header
-            updatePlayerResponsibilityMessage(); // Update responsibility message visibility
-
-            if (data.status === 'full') {
-                if (gameStarted) {
-                    showStatus('Your team is paired up! Game is active.', 'success');
-                } else {
-                    showStatus('Your team is paired up! Waiting for game to start.', 'success');
-                }
-            } else if (data.status === 'waiting_pair') {
-                showStatus('Waiting for another player to join...', 'info');
+            if (isTeamReady()) {
+                showStatus('Your team is paired up!', 'success');
+            } else {
+                // The server starts a new round when the partner is back
+                currentRound = null;
             }
         }
         updateGameState(); // Refresh main game UI (team vs question section)
@@ -752,60 +540,40 @@ const callbacks = {
         updateGameState();
     },
 
+    onError: () => {
+        // The server refused the answer, so let the player send it again
+        if (currentRound && !currentRound.alreadyAnswered) {
+            delete currentRound.submittedAnswer;
+            updateGameState();
+        }
+    },
+
     onNewQuestion: (data) => {
         console.log('New question received:', data);
         currentRound = data;
         currentRound.alreadyAnswered = false;
-        lastClickedButton = null; // Reset last clicked button for new round
-        // Don't clear lastRoundResults here - we want to show it during the new round until answered
-        
-        // Apply themed display to the question item
-        if (window.themeManager && data.item) {
-            const themedItem = window.themeManager.getItemDisplay(data.item);
-            questionItem.textContent = themedItem;
-            updateQuestionAccessibilityLabel(themedItem);
-            
-            // Apply theme colors
-            const questionDiv = questionItem.closest('.question');
-            if (questionDiv) {
-                const bgColor = window.themeManager.getQuestionBoxColor(playerPosition);
-                const textColor = window.themeManager.getQuestionTextColor();
-                questionDiv.style.backgroundColor = bgColor;
-                questionDiv.style.color = textColor;
-            }
-            // Apply per-item answer labels
-            updateButtonText();
-        } else {
-            // Fallback to raw item
-            questionItem.textContent = data.item;
-            updateQuestionAccessibilityLabel(data.item);
-            updateButtonText();
-        }
-        
-        showStatus(`Round ${data.round_number}`, 'info');
+        // Keep lastRoundResults: it is shown during the new round
+        showStatus(`Round ${data.round_number}`, 'success');
         updateGameState();
+
+        // Questions often repeat, so flash to show that this is a new one
+        questionContainer.classList.remove('new-question');
+        void questionContainer.offsetWidth; // Restarts the animation
+        questionContainer.classList.add('new-question');
     },
 
     onAnswerConfirmed: (data) => {
         if (currentRound) currentRound.alreadyAnswered = true;
-        setWaitingMessage({
-            text: "Answer locked. Waiting for your teammate...",
-            visible: true,
-            partnerWaiting: true
-        });
-        if (currentRound?.round_number) {
-            showStatus(`Answer submitted for Round ${currentRound.round_number}`, 'success');
-        } else {
-            showStatus(data.message, 'success');
-        }
+        showStatus(data.message, 'success');
+        updateGameState();
     },
 
     onTeamDisbanded: (data) => {
         currentTeam = null;
         isCreator = false;
         currentRound = null;
-        lastClickedButton = null;
         currentTeamStatus = null; // Reset team status
+        lastRoundResults = null;
         playerPosition = null; // Reset player position
         localStorage.removeItem('quizSessionData');
         updatePlayerPosition(null);
@@ -818,6 +586,7 @@ const callbacks = {
         isCreator = false;
         currentRound = null;
         currentTeamStatus = null; // Reset team status
+        lastRoundResults = null;
         playerPosition = null; // Reset player position
         localStorage.removeItem('quizSessionData');
         updatePlayerPosition(null);
@@ -827,12 +596,12 @@ const callbacks = {
 
     onGameModeChanged: (data) => {
         updateGameMode(data.mode);
-        showStatus(`Game mode changed to: ${data.mode.charAt(0).toUpperCase() + data.mode.slice(1)}`, 'info');
+        showStatus('The host changed the game. Check the scoring rules below.', 'info');
     },
 
     onGameThemeChanged: (data) => {
         updateGameTheme(data.theme);
-        showStatus(`Game theme changed to: ${data.theme.charAt(0).toUpperCase() + data.theme.slice(1)}`, 'info');
+        showStatus('The host changed the game. Check the scoring rules below.', 'info');
     },
     
     onGameStateSync: (data) => {
@@ -890,107 +659,27 @@ updateButtonText();
 // Log initial mode on page load
 console.log('Page loaded - current mode:', currentGameMode);
 
-// Function to evaluate if a food combination was "good" based on optimal strategy
-function evaluateFoodResult(p1Item, p2Item, p1Answer, p2Answer) {
-    // For food theme, we follow the same optimal strategy as classic:
-    // - B+Y (🥟+🍫) should be different answers (one Choose, one Skip)
-    // - All other combinations should be same answers
-    
-    const shouldBeDifferent = (p1Item === 'B' && p2Item === 'Y') || (p1Item === 'Y' && p2Item === 'B');
-    const actuallyDifferent = p1Answer !== p2Answer;
-    
-    const isOptimal = shouldBeDifferent === actuallyDifferent;
-    
-    // For food theme, we use different emojis based on the result
-    if (isOptimal) {
-        // Good result - use happy emojis
-        if (shouldBeDifferent) {
-            return 'yum 😋'; // Different answers when they should be different
-        } else {
-            return 'yum 😋'; // Same answers when they should be same
-        }
-    } else {
-        // Bad result - use sad/disgusted emojis  
-        if (shouldBeDifferent) {
-            return 'yuck 🤮'; // Same answers when they should be different (treating different foods the same = disgusting)
-        } else {
-            return 'bad 😭'; // Different answers when they should be same (inconsistent with similar foods = sad)
-        }
+// The last round from this player's side, or null if the server sent incomplete details
+function getLastRoundVerdict() {
+    const last = lastRoundResults;
+    if (!last || !last.p1_item || !last.p2_item ||
+        typeof last.p1_answer !== 'boolean' || typeof last.p2_answer !== 'boolean') {
+        return null;
     }
-}
-
-function evaluateAqmJoeResult(p1Item, p2Item, p1Answer, p2Answer) {
-    // Map to labels per AQM Joe
-    const label = (item, ans) => {
-        if (item === 'A' || item === 'B') return ans ? 'Green' : 'Red';
-        return ans ? 'Peas' : 'Carrots';
+    const describe = (item, answer) => {
+        const { trueLabel, falseLabel } = window.themeManager.getAnswerLabels(item);
+        const label = answer ? trueLabel : falseLabel;
+        // Green, Red, Peas and Carrots already say which question it was
+        if (currentGameTheme === 'aqmjoe') return label;
+        // The food emoji is enough, and keeps the line short on a phone
+        return `${window.themeManager.getItemDisplay(item).split(' ')[0]} ${label}`;
     };
-    const l1 = label(p1Item, p1Answer);
-    const l2 = label(p2Item, p2Answer);
-    const p1IsColor = (p1Item === 'A' || p1Item === 'B');
-    const p2IsColor = (p2Item === 'A' || p2Item === 'B');
-    const p1IsFood = !p1IsColor;
-    const p2IsFood = !p2IsColor;
-
-    if (p1IsFood && p2IsFood) {
-        return !(l1 === 'Peas' && l2 === 'Peas');
-    }
-    if (p1IsColor && p2IsFood) {
-        if (l1 === 'Green') return l2 === 'Peas';
-        return l2 === 'Carrots';
-    }
-    if (p2IsColor && p1IsFood) {
-        if (l2 === 'Green') return l1 === 'Peas';
-        return l1 === 'Carrots';
-    }
-    // Color–Color is neutral/success for display purposes
-    return true;
-}
-
-// Function to generate last round result message
-// Safely handles None/null values from backend when answer data is incomplete
-function generateLastRoundMessage(lastRound, theme, playerPos) {
-    if (!lastRound || !lastRound.p1_item || !lastRound.p2_item || 
-        lastRound.p1_answer === null || lastRound.p2_answer === null) {
-        return null; // Falls back to "Waiting for next round..." message
-    }
-    
-    const p1Item = lastRound.p1_item;
-    const p2Item = lastRound.p2_item;
-    const p1Answer = lastRound.p1_answer;
-    const p2Answer = lastRound.p2_answer;
-    
-    if (theme === 'food') {
-        // Use theme manager to get food emojis
-        const p1Display = window.themeManager ? window.themeManager.getItemDisplay(p1Item) : p1Item;
-        const p2Display = window.themeManager ? window.themeManager.getItemDisplay(p2Item) : p2Item;
-        
-        // Convert boolean answers to Choose/Skip
-        const p1Decision = p1Answer ? 'Choose' : 'Skip';
-        const p2Decision = p2Answer ? 'Choose' : 'Skip';
-        
-        // Evaluate the result
-        const result = evaluateFoodResult(p1Item, p2Item, p1Answer, p2Answer);
-        
-        return `Last round: <b>${p1Display}/${p2Display}</b> | <b>${p1Decision}/${p2Decision}</b> | <b>${result}</b>`;
-    } else if (theme === 'aqmjoe') {
-        // Use AQM Joe mapping
-        const p1Display = window.themeManager ? window.themeManager.getItemDisplay(p1Item) : p1Item;
-        const p2Display = window.themeManager ? window.themeManager.getItemDisplay(p2Item) : p2Item;
-        const label = (item, ans) => {
-            if (item === 'A' || item === 'B') return ans ? 'Green' : 'Red';
-            return ans ? 'Peas' : 'Carrots';
-        };
-        const p1Decision = label(p1Item, p1Answer);
-        const p2Decision = label(p2Item, p2Answer);
-        const ok = evaluateAqmJoeResult(p1Item, p2Item, p1Answer, p2Answer);
-        const result = ok ? 'Success ✅' : 'Miss ❌';
-        return `Last round: <b>${p1Display}/${p2Display}</b> | <b>${p1Decision}/${p2Decision}</b> | <b>${result}</b>`;
-    } else {
-        // Classic theme
-        const p1AnswerText = p1Answer ? 'True' : 'False';
-        const p2AnswerText = p2Answer ? 'True' : 'False';
-        
-        return `Last round: <b>${p1Item}/${p2Item}</b> | <b>${p1AnswerText}/${p2AnswerText}</b>`;
-    }
+    const p1 = describe(last.p1_item, last.p1_answer);
+    const p2 = describe(last.p2_item, last.p2_answer);
+    const [mine, partners] = playerPosition === 2 ? [p2, p1] : [p1, p2];
+    return {
+        ...window.themeManager.judgeRound(last.p1_item, last.p2_item, last.p1_answer, last.p2_answer),
+        mine,
+        partners
+    };
 }

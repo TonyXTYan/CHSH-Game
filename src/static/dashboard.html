@@ -60,6 +60,22 @@
     </div>
 
     <div class="dashboard-container">
+        <details id="how-to-play" class="panel how-to-play" open>
+            <summary>How to play</summary>
+            <div class="how-to-play-content">
+                <ol>
+                    <li><strong>Team up.</strong> One of you creates a team, the other joins it on their own phone.</li>
+                    <li><strong>Plan.</strong> Agree what you will each answer to every question.</li>
+                    <li><strong>Play.</strong> Once the game starts, no talking. <span id="how-to-play-tip"></span></li>
+                </ol>
+                <div>
+                    <p><strong id="how-to-play-goal"></strong></p>
+                    <p id="how-to-play-role"></p>
+                    <table><tbody id="how-to-play-rules"></tbody></table>
+                </div>
+            </div>
+        </details>
+
         <div class="panel">
             <div class="panel-header">
                 <div id="teams-header" onclick="toggleTeamsStream()">
@@ -290,5 +306,6 @@
     <script src="https://cdn.socket.io/4.6.0/socket.io.min.js"></script>
     <script src="/static/themes.js"></script>
     <script src="/static/dashboard.js"></script>
+    <script src="/static/how-to-play.js"></script>
 </body>
 </html>

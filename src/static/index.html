@@ -19,19 +19,23 @@
     <div class="connection-status" id="connectionStatus"></div>
     <div class="container">
         <h1 id="gameHeader">CHSH Game</h1>
-        <div id="statusMessage" class="status-message info" style="border: 2px solid #1565C0;">Connecting to server...</div>
-        <div id="inGameRoleHint" class="in-game-role-hint" style="display: none;"></div>
+        <ol id="steps" class="steps">
+            <li data-step="team">Team up</li>
+            <li data-step="plan">Plan</li>
+            <li data-step="play">Play</li>
+        </ol>
+        <!-- What the player should do right now -->
+        <div id="nextStep" class="next-step" role="status" aria-live="polite">
+            <strong id="nextStepTitle"></strong>
+            <span id="nextStepText"></span>
+        </div>
+        <div id="statusMessage" class="status-message info">Connecting to server...</div>
         
         <!-- Team Creation/Join Section -->
         <div id="teamSection">
-            <h2 id="teamStatusHeader">Team Up!</h2>
-            
-            <!-- Player responsibility message -->
-            <div id="playerResponsibilityMessage" class="player-responsibility-message" style="display: none;"></div>
-            
             <!-- Create Team Form -->
             <div id="createTeamSection">
-                <h3>Create a New Team</h3>
+                <h3>Create a new team</h3>
                 <div class="form-group">
                     <input type="text" id="teamNameInput" placeholder="Enter Team Name" aria-label="Team name" maxlength="50">
                 </div>
@@ -41,15 +45,15 @@
             <!-- Join Team Section -->
             <div id="joinTeamSection">
                 <!-- Active Teams Section -->
-                <h3>Join an Existing Team</h3>
+                <h3>Or join your partner's team</h3>
                 <div id="availableTeams" class="team-list">
-                    <div class="team-item">No active teams available to join currently.</div>
+                    <div class="team-item">No teams are waiting for a player yet.</div>
                 </div>
 
                 <!-- Inactive Teams Section -->
-<div class="collapsible-section">
+<div id="inactiveTeamsSection" class="collapsible-section" hidden>
     <div class="collapsible-header">
-        <h3 class="toggle-target">Reactivate Previous Team</h3>
+        <h3 class="toggle-target">Rejoin an earlier team</h3>
         <span class="toggle-indicator">▼</span>
     </div>
     <div id="inactiveTeams" class="team-list" style="display: none; border: 2px dashed #FFC107; padding: 10px;">
@@ -62,7 +66,9 @@
         <!-- Question Section (Initially Hidden) -->
         <div id="questionSection" class="hidden">
             <div class="question-container">
+                <div id="lastRound" class="last-round"></div>
                 <div class="question" id="questionContainer" role="status" aria-live="polite" aria-atomic="true">
+                    <span id="questionRound" class="question-round"></span>
                     <span id="questionItem"></span>
                 </div>
                 <div class="answer-buttons">
@@ -70,11 +76,16 @@
                     <button id="falseBtn" class="answer-button false-button" aria-label="Answer false">False</button>
                 </div>
             </div>
-            <div id="waitingMessage" class="status-message info">
-                Answer locked. Waiting for your teammate...
-            </div>
         </div>
         
+        <!-- Scoring guide, shown once the player is in a team -->
+        <div id="guide" class="guide" hidden>
+            <h2>How to score</h2>
+            <p id="guideGoal"></p>
+            <p id="guideRole"></p>
+            <table><tbody id="guideRules"></tbody></table>
+        </div>
+
         <!-- Hint Sections -->
         <div class="hint-sections" style="margin-top: 30px;">
             <!-- Game Rules Section -->

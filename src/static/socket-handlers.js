@@ -37,7 +37,7 @@ function initializeSocketHandlers(socket, callbacks) {
 
     socket.on('reconnect', () => {
         callbacks.updateConnectionStatus('Connected to server!');
-        callbacks.showStatus('Reconnected to server! Please create or join a team.', 'success');
+        callbacks.showStatus('Reconnected to server! Please create or join a team.', 'info');
         // No longer trying to restore session, player starts fresh.
     });
 
@@ -54,6 +54,9 @@ function initializeSocketHandlers(socket, callbacks) {
 
     socket.on('error', (data) => {
         callbacks.showStatus(data.message, 'error');
+        if (callbacks.onError) {
+            callbacks.onError();
+        }
     });
 
     socket.on('team_created', (data) => {
@@ -92,7 +95,7 @@ function initializeSocketHandlers(socket, callbacks) {
         console.log('Game state update:', data);
         if (data.hasOwnProperty('paused')) {
             if (data.paused) {
-                callbacks.showStatus('Game is paused', 'warning');
+                callbacks.showStatus('Game is paused', 'success'); // The next-step line shows the pause
                 // Disable answer buttons when game is paused
                 if (typeof callbacks.setAnswerButtonsEnabled === 'function') {
                     callbacks.setAnswerButtonsEnabled(false);
