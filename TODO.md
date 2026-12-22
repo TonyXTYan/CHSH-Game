@@ -14,7 +14,7 @@
 - [x] Bug, sometimes after reforming (reactivating) a team then inputs are disabled??
 - [x] Optimise CHSH normalisation
 - [x] Put a crown on winning team
-- [ ] fly.io deploy via CI
+- [x] fly.io deploy via CI
 - [x] /about.html
 - [ ] optimise server side CPU / RAM utilisation
 - [ ] more unit tests, increase coverage for now
