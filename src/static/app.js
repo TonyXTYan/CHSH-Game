@@ -177,7 +177,9 @@ function updateGameTheme(theme) {
 
 // Update the game header to show team name and player number
 function updateGameHeader() {
-    if (currentTeam && playerPosition) {
+    if (isFinalShown() && getMyResult()) {
+        gameHeader.textContent = `Final score for ${getMyTeamName()}`;
+    } else if (currentTeam && playerPosition) {
         gameHeader.textContent = `${currentTeam} · Player ${playerPosition}`;
     } else if (currentTeam) {
         gameHeader.textContent = currentTeam;
@@ -197,6 +199,7 @@ function hasAnswered() {
 
 // What the player should do right now, as { step, title, text }
 function getNextStep() {
+    if (isFinalShown()) return getFinalStep();
     if (!currentTeam) {
         return {
             start: { step: 'join', title: 'Two players, one plan', text: 'Find a partner. You need a phone each.' },
@@ -246,7 +249,7 @@ function updateGuide() {
 
     updateLastRound(getLastRoundVerdict());
 
-    guide.hidden = !currentTeam;
+    guide.hidden = !currentTeam || isFinalShown();
     const guideContent = window.themeManager.getGuide(playerPosition);
     guideGoal.textContent = guideContent.goal;
     guideRole.textContent = guideContent.role;
@@ -304,6 +307,7 @@ function updateGameState(newGameStarted = null, isReset = false) {
     }
 
     const isReady = isTeamReady();
+    const isFinal = isFinalShown();
     joinStart.hidden = Boolean(currentTeam) || joinView !== 'start';
     createTeamSection.hidden = Boolean(currentTeam) || joinView !== 'create';
     joinTeamSection.hidden = Boolean(currentTeam) || joinView !== 'list';
@@ -311,13 +315,15 @@ function updateGameState(newGameStarted = null, isReset = false) {
     planCards.hidden = !currentTeam || !isReady;
     if (!planCards.hidden) renderPlanCards();
 
-    const showQuestions = Boolean(currentTeam && gameStarted && isReady);
-    teamSection.hidden = showQuestions;
+    const showQuestions = Boolean(currentTeam && gameStarted && isReady && !isFinal);
+    teamSection.hidden = showQuestions || isFinal;
     questionSection.hidden = !showQuestions;
 
     if (showQuestions) {
         renderQuestion();
     }
+    renderFinal();
+    updateGameHeader();
     updateAnswerButtons();
     updateGuide();
 }
@@ -486,6 +492,7 @@ const callbacks = {
     resetGameControls,
     updateSessionInfo: (id) => sessionInfo.innerHTML = `Session ID: <span class="session-id">${id}</span>`,
     setAnswerButtonsEnabled,
+    setFinalScores,
     getCurrentRoundInfo: () => currentRound,
     resetToInitialView,
     setLastRoundResults: (results) => {
@@ -501,12 +508,14 @@ const callbacks = {
         if (data.game_theme) {
             updateGameTheme(data.game_theme);
         }
+        setFinalScores(data.final_scores);
         updateGameState(data.game_started);
         updateTeamsList(data.available_teams);
     },
 
     onTeamCreated: (data) => {
         currentTeam = data.team_name;
+        rememberTeam(currentTeam);
         teamId = data.team_id;
         isCreator = true;
         gameStarted = data.game_started;
@@ -536,6 +545,7 @@ const callbacks = {
 
     onTeamJoined: (data) => { // For the player who just joined
         currentTeam = data.team_name;
+        rememberTeam(currentTeam);
         isCreator = false; // Player joining is never the creator of an existing team
         gameStarted = data.game_started;
         teamId = data.team_id; // Assuming team_id is sent, if not, it might be part of team_status_update

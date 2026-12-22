@@ -27,6 +27,9 @@ def on_submit_answer(data: Dict[str, Any]) -> None:
         if state.game_paused:
             emit('error', {'message': 'Game is currently paused.'})  # type: ignore
             return
+        if state.game_ended:
+            emit('error', {'message': 'The game has ended.'})  # type: ignore
+            return
         team_name = state.player_to_team[sid]
         team_info = state.active_teams.get(team_name)
         if not team_info or len(team_info['players']) != 2:

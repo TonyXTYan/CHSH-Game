@@ -1120,7 +1120,6 @@ function updateTeamsImmediate(teams) {
     // --- BEGIN MODIFICATION: Determine top performers ---
     let highestBalancedTrTeamId = null;
     let maxBalancedTrValue = -Infinity;
-    let highestChshTeamId = null;
     let maxChshValue = -Infinity;
 
     const eligibleTeams = teams.filter(team => team.min_stats_sig === true);
@@ -1146,7 +1145,6 @@ function updateTeamsImmediate(teams) {
                 const chshValue = stats.cross_term_combination_statistic;
                 if (chshValue > maxChshValue) {
                     maxChshValue = chshValue;
-                    highestChshTeamId = team.team_id;
                 }
             }
         } else {
@@ -1156,7 +1154,6 @@ function updateTeamsImmediate(teams) {
                 const successRate = stats.trace_average_statistic;
                 if (successRate > maxChshValue) {
                     maxChshValue = successRate;
-                    highestChshTeamId = team.team_id;
                 }
             }
             // No 🎯 award in non-classic modes
@@ -1164,6 +1161,13 @@ function updateTeamsImmediate(teams) {
         }
     });
     // --- END MODIFICATION ---
+    // Tied teams share the trophy, as on the final leaderboard. The margin allows for rounding errors in the statistic.
+    const sharesTrophy = team => {
+        const score = currentGameMode === 'classic'
+            ? team.classic_stats?.cross_term_combination_statistic
+            : team.new_stats?.trace_average_statistic;
+        return team.min_stats_sig === true && typeof score === 'number' && maxChshValue - score < 1e-6;
+    };
     
     filteredTeams.forEach(team => {
         const row = activeTeamsTableBody.insertRow();
@@ -1197,7 +1201,7 @@ function updateTeamsImmediate(teams) {
         if (team.team_id === highestBalancedTrTeamId && highestBalancedTrTeamId !== null) {
             awardsString += "🎯";
         }
-        if (team.team_id === highestChshTeamId && highestChshTeamId !== null) {
+        if (sharesTrophy(team)) {
             awardsString += (awardsString ? " " : "") + "🏆";
         }
         statsCell.textContent = baseStatus + (awardsString ? " " + awardsString : "");

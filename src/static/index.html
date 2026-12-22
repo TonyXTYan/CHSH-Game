@@ -80,6 +80,15 @@
                     <span class="card other-card" data-items="XY" data-label="Carrots" aria-hidden="true"></span>
                 </div>
             </div>
+
+            <!-- After the host ends the game: this team's score, or everyone's -->
+            <div id="finalSection" hidden>
+                <strong id="finalPlace"></strong>
+                <div id="finalKinds"></div>
+                <ol id="finalBoard"></ol>
+                <p id="finalNote"></p>
+                <button id="finalViewBtn" class="button"></button>
+            </div>
         </div>
 
         <!-- Scoring guide, shown once the player is in a team. It is folded during the game. -->
@@ -107,6 +116,8 @@
     <script src="https://cdn.socket.io/4.6.0/socket.io.min.js"></script>
     <script src="/static/cards.js"></script>
     <script src="/static/themes.js"></script>
+    <script src="/static/standings.js"></script>
+    <script src="/static/final-score.js"></script>
     <script src="/static/socket-handlers.js"></script>
     <script src="/static/app.js"></script>
 </body>
