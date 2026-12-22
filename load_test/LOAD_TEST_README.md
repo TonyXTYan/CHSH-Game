@@ -351,7 +351,7 @@ To extend the load testing script:
 ## Technical Details
 
 ### Socket.io Compatibility
-- Compatible with python-socketio 5.11.2 (matches server version)
+- Compatible with python-socketio 5.14.0 (matches server version)
 - Supports reconnection and error handling
 - Implements proper event lifecycle management
 
