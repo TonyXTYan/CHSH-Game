@@ -191,6 +191,11 @@ gunicorn wsgi:app --worker-class eventlet --bind 0.0.0.0:8080
 Visit [http://localhost:8080/](http://localhost:8080/) for the player view, and [http://localhost:8080/dashboard](http://localhost:8080/dashboard) for the dashboard.
 Feel free to change the port number `8080` in the command above.
 
+The dashboard's join link and QR code use the address you open the dashboard at. If you open it at `localhost`, phones cannot follow that link: open the dashboard at your computer's network address instead, or set the address players should use:
+```bash
+JOIN_URL=http://192.168.1.20:8080 gunicorn wsgi:app --worker-class eventlet --bind 0.0.0.0:8080
+```
+
 **Deploying to Fly.io:**
 
 Prerequisites: install the [Fly CLI](https://fly.io/docs/getting-started/installing-flyctl/).
