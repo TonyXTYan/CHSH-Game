@@ -499,6 +499,7 @@ def on_join_team(data: Dict[str, Any]) -> None:
             'status': current_team_status_for_clients,
             'members': get_team_members(team_name),
             'game_started': state.game_started,
+            'game_paused': state.game_paused,  # Players who join during a pause missed its announcement
             'disable_input': False if team_is_now_full else True  # Enable input only when team is full
         }, to=team_name)  # type: ignore
         

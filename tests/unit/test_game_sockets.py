@@ -365,3 +365,33 @@ def test_submit_answer_incomplete_data(mock_request_context):
         # Clean up state
         state.player_to_team.clear()
         state.active_teams.clear()
+def test_answer_can_be_sent_again_after_a_failed_save(mock_request_context):
+    """A database error must not count as an answer, or the player's round could never finish"""
+    state.game_paused = False
+    state.player_to_team['test_sid'] = 'Test Team'
+    state.active_teams['Test Team'] = {
+        'team_id': 1,
+        'players': ['test_sid', 'partner_sid'],
+        'current_db_round_id': 1,
+        'current_round_number': 1,
+        'answered_current_round': {},
+        'status': 'active'
+    }
+    data = {'round_id': 1, 'item': 'A', 'answer': True}
+    try:
+        with patch('src.sockets.game.emit') as mock_emit, \
+             patch('src.sockets.game.db.session') as mock_session, \
+             patch('src.sockets.game.PairQuestionRounds'):
+            mock_session.commit.side_effect = [Exception('database is locked'), None]
+
+            on_submit_answer(data)
+            mock_emit.assert_called_once_with(
+                'error', {'message': 'An error occurred while submitting your answer'})
+            mock_session.rollback.assert_called_once()
+
+            mock_emit.reset_mock()
+            on_submit_answer(data)
+            mock_emit.assert_called_once_with('answer_confirmed', ANY, to='test_sid')
+    finally:
+        state.active_teams.pop('Test Team', None)
+        state.player_to_team.pop('test_sid', None)

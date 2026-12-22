@@ -8,18 +8,22 @@ START = '#start-game-btn'
 PAUSE = '#pause-game-btn'
 
 
-def join(phone):
+def create(phone, team):
+    phone.get_by_role('button', name='Start a team').click()
+    phone.get_by_label('Team name', exact=True).fill(team)
+    phone.get_by_role('button', name='Start team').click()
+
+
+def join(phone, team='Pair'):
     phone.get_by_role('button', name='Join a team', exact=True).click()
-    phone.get_by_role('button', name='Join team: Pair').click()
+    phone.get_by_role('button', name=f'Join team: {team}').click()
 
 
 @pytest.fixture
 def pair(host, open_page):
     """Two phones in the team 'Pair', joined by tapping through the page. The game has not started."""
     first, second = open_page('/'), open_page('/')
-    first.get_by_role('button', name='Start a team').click()
-    first.get_by_label('Team name', exact=True).fill('Pair')
-    first.get_by_role('button', name='Start team').click()
+    create(first, 'Pair')
     expect(first.locator('#nextStepTitle')).to_have_text('Get your partner to join')
     join(second)
     for phone in (first, second):
@@ -35,6 +39,14 @@ def expect_step(phones, title):
 def start_game(host, pair):
     host.locator(START).click()
     expect_step(pair, 'Tap a card. No talking!')
+
+
+def reset_game(host):
+    button = host.locator('#reset-game-btn')
+    button.click()
+    expect(button).to_contain_text('Reset game stats?')
+    button.click()
+    expect(host.locator(START)).to_be_visible()
 
 
 def play_round(pair, number):
@@ -96,10 +108,7 @@ def test_reset_takes_everyone_back_to_the_start(host, pair):
     start_game(host, pair)
     play_round(pair, 1)
 
-    reset = host.locator('#reset-game-btn')
-    reset.click()
-    expect(reset).to_contain_text('Reset game stats?')
-    reset.click()
+    reset_game(host)
 
     expect_step(pair, 'Agree your plan')
     expect(host.locator(START)).to_be_visible()
@@ -108,6 +117,41 @@ def test_reset_takes_everyone_back_to_the_start(host, pair):
 
     start_game(host, pair)
     play_round(pair, 1)
+
+
+def test_a_paused_game_can_be_reset_and_started_again(host, pair):
+    start_game(host, pair)
+    host.locator(PAUSE).click()
+    expect_step(pair, 'Paused')
+
+    reset_game(host)
+    start_game(host, pair)
+
+    expect(host.locator(PAUSE)).to_have_text('Pause')
+    play_round(pair, 1)
+
+
+def test_players_who_join_during_a_pause_wait_for_the_host(host, pair, open_page):
+    start_game(host, pair)
+    host.locator(PAUSE).click()
+    expect_step(pair, 'Paused')
+
+    # One returns to a team that saw the pause, and two make a team that did not
+    pair[1].reload()
+    join(pair[1])
+    late = [open_page('/'), open_page('/')]
+    create(late[0], 'Late')
+    join(late[1], 'Late')
+
+    everyone = pair + late
+    expect_step(everyone, 'Paused')
+    for phone in everyone:
+        expect(phone.locator('#trueBtn')).to_be_disabled()
+
+    host.locator(PAUSE).click()
+    expect_step(everyone, 'Tap a card. No talking!')
+    play_round(late, 1)
+    play_round(pair, 2)
 
 
 @pytest.mark.parametrize('paused', [False, True])
@@ -207,9 +251,7 @@ def test_the_teams_table_shows_scores_and_details(host, pair):
 ])
 def test_an_unusable_team_name_is_explained(pair, open_page, name, message):
     phone = open_page('/')
-    phone.get_by_role('button', name='Start a team').click()
-    phone.get_by_label('Team name', exact=True).fill(name)
-    phone.get_by_role('button', name='Start team').click()
+    create(phone, name)
 
     expect(phone.locator('#statusMessage')).to_contain_text(message)
     expect(phone.locator('#createTeamSection')).to_be_visible()

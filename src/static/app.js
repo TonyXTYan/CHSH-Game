@@ -578,6 +578,9 @@ const callbacks = {
         if (data.game_started !== undefined) {
             gameStarted = data.game_started;
         }
+        if (data.game_paused !== undefined) {
+            gamePaused = data.game_paused;
+        }
 
         if (currentTeam === data.team_name) { // Ensure this update is for the current player's team
             currentTeamStatus = data.status; // Update tracked team status
