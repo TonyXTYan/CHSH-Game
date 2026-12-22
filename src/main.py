@@ -61,6 +61,12 @@ def _shut_down():
     finally:
         eventlet.kill(_main_greenlet, SystemExit(0))
 
+def add_missing_columns(engine):
+    """Upgrade a database made by an older version: create_all does not change existing tables."""
+    if 'player_slot' not in [column['name'] for column in inspect(engine).get_columns('answers')]:
+        with engine.begin() as connection:
+            connection.execute(text("ALTER TABLE answers ADD COLUMN player_slot INTEGER"))
+
 # Initialize the database tables
 with app.app_context():
     try:
@@ -71,10 +77,7 @@ with app.app_context():
         
         # Create tables with error handling
         db.create_all()
-        # create_all does not add new columns to a table that already exists
-        if 'player_slot' not in [column['name'] for column in inspect(db.engine).get_columns('answers')]:
-            db.session.execute(text("ALTER TABLE answers ADD COLUMN player_slot INTEGER"))
-            db.session.commit()
+        add_missing_columns(db.engine)
         logger.info("Database tables created/verified successfully")
         
         logger.info("Initializing database and cleaning up old data...")

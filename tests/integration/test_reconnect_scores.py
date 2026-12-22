@@ -1,6 +1,9 @@
 """A team's rounds keep counting after a player reconnects, which gives them a new session ID."""
+from types import SimpleNamespace
+
 import pytest
 from flask_socketio import SocketIOTestClient
+from sqlalchemy import create_engine, inspect, text
 
 import src.sockets.dashboard as dashboard
 import src.sockets.game  # noqa: F401  (these imports register the socket handlers)
@@ -165,3 +168,30 @@ def test_answer_times_follow_player_places_after_reconnect(pair):
     current_round = db.session.get(PairQuestionRounds, round_id, populate_existing=True)
     assert current_round.p1_answered_at is not None
     assert current_round.p2_answered_at is None
+
+
+@pytest.mark.parametrize('slot, sid, expected', [
+    (2, 'one', 2),  # The saved slot wins over the current session IDs
+    (None, 'one', 1),
+    (None, 'two', 2),
+    (None, 'gone', None),
+])
+def test_answer_slot(slot, sid, expected):
+    team = SimpleNamespace(player1_session_id='one', player2_session_id='two')
+    answer = SimpleNamespace(player_slot=slot, player_session_id=sid)
+    assert dashboard._get_answer_slot(answer, team) == expected
+
+
+def test_startup_adds_player_slot_to_an_older_database(tmp_path):
+    from src.main import add_missing_columns
+
+    engine = create_engine(f'sqlite:///{tmp_path / "old.db"}')
+    db.metadata.create_all(engine)
+    with engine.begin() as connection:
+        connection.execute(text('ALTER TABLE answers DROP COLUMN player_slot'))
+
+    for _ in range(2):  # The second start finds the column already there
+        add_missing_columns(engine)
+        columns = [column['name'] for column in inspect(engine).get_columns('answers')]
+        assert columns.count('player_slot') == 1
+    engine.dispose()
