@@ -1,5 +1,7 @@
 import logging
 
+from src.looks import get_default_look
+
 logger = logging.getLogger(__name__)
 
 
@@ -16,6 +18,7 @@ class AppState:
         # Internal storage for game mode with normalization
         self._game_mode = 'aqmjoe'  # Track current game mode: 'classic', 'simplified', or 'aqmjoe'
         self.game_theme = 'aqmjoe'  # Track current game theme: 'classic', 'food', etc.
+        self.game_look = get_default_look()  # Colors of every page, a key of GAME_LOOKS. Separate from game_theme, which sets the questions.
         # Store team ID to team name mapping for faster lookups
         self.team_id_to_name = {} # {team_id: team_name}
         # Track disconnected players for reconnection - maps team_name to disconnected player info
@@ -50,6 +53,7 @@ class AppState:
         self.answer_stream_enabled = False
         self.game_mode = 'aqmjoe'  # Reset game mode to aqmjoe
         self.game_theme = 'aqmjoe'  # Reset game theme to aqmjoe
+        self.game_look = get_default_look()
 
     def get_player_slot(self, team_name, sid):
         """Get the database player slot (1 or 2) for a session ID in a team"""

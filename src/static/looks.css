@@ -1,0 +1,78 @@
+/* The looks a host can pick. Every other style uses these variables, so a new look needs only a block here
+   and a name in src/looks.py. The look "clean" is clean-light or clean-dark, chosen for each device by looks.js. */
+@font-face {
+    font-family: Figtree;
+    src: url('/static/fonts/figtree.woff2') format('woff2');
+    font-weight: 400 800;
+    font-display: swap;
+}
+
+:root {
+    color-scheme: light;
+    --font: Figtree, 'Helvetica Neue', Arial, sans-serif;
+    --round: 14px;
+
+    /* The page */
+    --bg: #ffffff;
+    --ink: #000000;
+    --mute: #595959;
+    --button: #000000;
+    --button-ink: #ffffff;
+
+    /* Cards and panels on the page */
+    --card: #ffffff;
+    --card-ink: #000000;
+    --card-mute: #595959;
+    --card-line: #dedede;
+    --card-edge: inset 0 0 0 1px #bdbdbd;
+    --card-picked: inset 0 0 0 4px #000000;
+
+    /* Scored, missed, and things to notice */
+    --good: #e4f5ea;
+    --good-ink: #0a5229;
+    --bad: #fde7e7;
+    --bad-ink: #8a1220;
+    --note: #f0f0f0;
+    --note-ink: #000000;
+}
+
+[data-look='clean-dark'] {
+    color-scheme: dark;
+    --bg: #000000;
+    --ink: #ffffff;
+    --mute: #b3b3b3;
+    --button: #ffffff;
+    --button-ink: #000000;
+    --card: #1a1a1a;
+    --card-ink: #ffffff;
+    --card-mute: #b3b3b3;
+    --card-line: #3a3a3a;
+    --card-edge: inset 0 0 0 1px #4a4a4a;
+    --card-picked: inset 0 0 0 4px #ffffff;
+    --good: #12351f;
+    --good-ink: #a6efc1;
+    --bad: #421317;
+    --bad-ink: #ffc2be;
+    --note: #2b2b2b;
+    --note-ink: #ffffff;
+}
+
+[data-look='green-table'] {
+    --round: 18px;
+    --bg: #0c5a4c;
+    --ink: #ffffff;
+    --mute: #d3e8e2;
+    --button: #ffd23f;
+    --button-ink: #20134d;
+    --card-ink: #20134d;
+    --card-mute: #554a7d;
+    --card-line: #d9d4ea;
+    --card-edge: 0 4px 0 #20134d, inset 0 0 0 2px #20134d;
+    --card-picked: 0 4px 0 #20134d, inset 0 0 0 5px #20134d;
+    --good: #d6f5df;
+    --good-ink: #0b4a26;
+    --bad: #ffd9d9;
+    --bad-ink: #7a0f1c;
+    --note: #ffe9a3;
+    --note-ink: #20134d;
+}

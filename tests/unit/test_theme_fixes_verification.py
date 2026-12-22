@@ -32,29 +32,14 @@ class TestThemeControlFixes:
         assert 'onThemeChange()' in dashboard_js_content, \
             "Event delegation should call onThemeChange function"
     
-    def test_skipDropdownUpdate_parameter_implemented(self, dashboard_js_content):
-        """Test that skipDropdownUpdate parameter is properly implemented"""
-        # Check function signature
-        assert 'function updateGameThemeDisplay(theme, skipDropdownUpdate = false)' in dashboard_js_content, \
-            "updateGameThemeDisplay should have skipDropdownUpdate parameter with default false"
-        
-        # Check that it's used in the function
-        assert 'if (themeDropdown && !skipDropdownUpdate)' in dashboard_js_content, \
-            "updateGameThemeDisplay should use skipDropdownUpdate parameter to conditionally update dropdown"
-    
-    def test_socket_events_use_skipDropdownUpdate(self, dashboard_js_content):
-        """Test that socket events properly use skipDropdownUpdate parameter"""
-        # Check that game_theme_changed uses skipDropdownUpdate=true
-        assert 'updateGameThemeDisplay(data.theme, true)' in dashboard_js_content, \
-            "game_theme_changed should call updateGameThemeDisplay with skipDropdownUpdate=true"
-        
-        # Check that game_state_sync uses skipDropdownUpdate=true
-        assert 'updateGameThemeDisplay(data.theme, true)' in dashboard_js_content, \
-            "game_state_sync should call updateGameThemeDisplay with skipDropdownUpdate=true"
-        
-        # Check that dashboard_update uses skipDropdownUpdate=true
-        assert 'updateGameThemeDisplay(data.game_state.theme, true)' in dashboard_js_content, \
-            "dashboard_update should call updateGameThemeDisplay with skipDropdownUpdate=true"
+    def test_theme_menu_follows_server(self, dashboard_js_content):
+        """Every theme the server sends also updates the menu, so a reloaded dashboard shows the active theme"""
+        assert 'themeDropdown.value = theme' in dashboard_js_content
+        assert dashboard_js_content.count('updateGameThemeDisplay(data.theme);') == 2, \
+            "game_theme_changed and game_state_sync should update the menu"
+        assert 'updateGameThemeDisplay(data.game_state.theme);' in dashboard_js_content, \
+            "dashboard_update should update the menu"
+        assert 'skipDropdownUpdate' not in dashboard_js_content
     
     def test_local_state_updated_immediately(self, dashboard_js_content):
         """Test that local theme state is updated immediately on change"""
@@ -125,16 +110,12 @@ class TestThemeControlFixes:
     def test_updateGameThemeDisplay_function_definition(self, dashboard_js_content):
         """Test that updateGameThemeDisplay function is properly defined"""
         # Check function definition with parameters
-        assert 'function updateGameThemeDisplay(theme, skipDropdownUpdate = false)' in dashboard_js_content, \
+        assert 'function updateGameThemeDisplay(theme)' in dashboard_js_content, \
             "updateGameThemeDisplay should be defined with correct parameters"
         
         # Check that it updates the currentGameTheme
         assert 'currentGameTheme = theme' in dashboard_js_content, \
             "updateGameThemeDisplay should update currentGameTheme"
-        
-        # Check that it conditionally updates the dropdown
-        assert 'if (themeDropdown && !skipDropdownUpdate)' in dashboard_js_content, \
-            "updateGameThemeDisplay should conditionally update dropdown based on skipDropdownUpdate"
     
     def test_theme_change_flow_complete(self, dashboard_js_content):
         """Test that the complete theme change flow is implemented"""
@@ -150,6 +131,6 @@ class TestThemeControlFixes:
         assert 'socket.on(\'game_theme_changed\'' in dashboard_js_content, \
             "Server response should be handled"
         
-        # Check that UI is updated without resetting dropdown
-        assert 'updateGameThemeDisplay(data.theme, true)' in dashboard_js_content, \
-            "UI should be updated without resetting dropdown"
+        # Check that UI is updated
+        assert 'updateGameThemeDisplay(data.theme)' in dashboard_js_content, \
+            "UI should be updated"

@@ -7,12 +7,11 @@ const connectionStatusDiv = document.getElementById("connection-status-dash");
 
 // /dashboard/view watches the game without controlling it. The server enforces this; the page only hides the controls.
 const isViewOnly = window.location.pathname === '/dashboard/view';
-const idleGameText = isViewOnly ? "Game not started" : "Game Control";
+const idleGameText = "Find a partner and join";
 if (isViewOnly) {
     document.body.classList.add('view-only');
     document.title = "CHSH Game - View-only Dashboard";
     document.getElementById("dashboard-title").textContent = document.title;
-    document.getElementById("game-control-text").textContent = idleGameText;
 }
 
 function joinDashboard() {
@@ -159,7 +158,7 @@ function updateSortDropdownText(mode) {
 }
 
 // Theme Management Functions
-function updateGameThemeDisplay(theme, skipDropdownUpdate = false) {
+function updateGameThemeDisplay(theme) {
     currentGameTheme = theme;
     const themeIndicator = document.getElementById('current-game-theme');
     const themeDropdown = document.getElementById('theme-dropdown');
@@ -169,7 +168,7 @@ function updateGameThemeDisplay(theme, skipDropdownUpdate = false) {
         themeIndicator.textContent = theme === 'aqmjoe' ? 'AQM Joe' : theme.charAt(0).toUpperCase() + theme.slice(1);
     }
     
-    if (themeDropdown && !skipDropdownUpdate) {
+    if (themeDropdown) {
         themeDropdown.value = theme;
     }
     
@@ -305,8 +304,7 @@ socket.on('game_mode_changed', (data) => {
 // Handle theme changes from server
 socket.on('game_theme_changed', (data) => {
     console.log('Game theme changed:', data);
-    // Update UI but do not force dropdown value (tests expect skipDropdownUpdate=true)
-    updateGameThemeDisplay(data.theme, true);
+    updateGameThemeDisplay(data.theme);
     
     // Show a brief notification
     connectionStatusDiv.textContent = `Game theme changed to: ${data.theme.charAt(0).toUpperCase() + data.theme.slice(1)}`;
@@ -326,8 +324,7 @@ socket.on('game_state_sync', (data) => {
         updateGameModeDisplay(data.mode);
     }
     if (data.theme && data.theme !== currentGameTheme) {
-        // Update UI but do not force dropdown value (tests expect skipDropdownUpdate=true)
-        updateGameThemeDisplay(data.theme, true);
+        updateGameThemeDisplay(data.theme);
     }
 });
 
@@ -496,7 +493,7 @@ window.addEventListener('load', () => {
         }
         
         if (gameControlText) {
-            gameControlText.textContent = gamePaused ? "Game paused" : "Game in progress";
+            gameControlText.textContent = gamePaused ? "Game paused" : "No talking";
         }
     } else {
         // If game not started, ensure pause button is hidden and start button is in initial state
@@ -576,7 +573,7 @@ socket.on("game_started", () => {
     
     cleanupResetConfirmation(resetBtn); // Ensure any prior confirmation state is cleared
 
-    gameControlText.textContent = "Game in progress";
+    gameControlText.textContent = "No talking";
     document.getElementById("pause-game-btn").style.display = "inline-block";
     
     // Hide start button completely when game is started
@@ -770,7 +767,7 @@ socket.on("dashboard_update", (data) => {
         
         // Update theme if provided
         if (data.game_state.theme && data.game_state.theme !== currentGameTheme) {
-            updateGameThemeDisplay(data.game_state.theme, true); // Skip dropdown update for dashboard updates
+            updateGameThemeDisplay(data.game_state.theme);
         }
         
         // Persist full game state from server
@@ -788,7 +785,7 @@ socket.on("dashboard_update", (data) => {
             pauseBtn.style.display = "inline-block";
             updatePauseButtonState(data.game_state.paused);
             document.getElementById("game-control-text").textContent =
-                data.game_state.paused ? "Game paused" : "Game in progress";
+                data.game_state.paused ? "Game paused" : "No talking";
         } else {
             pauseBtn.style.display = "none";
             // Also ensure game control text is reset if game is not started
@@ -1172,6 +1169,7 @@ function updateTeamsImmediate(teams) {
     filteredTeams.forEach(team => {
         const row = activeTeamsTableBody.insertRow();
         row.className = team.is_active ? 'team-row active' : 'team-row inactive';
+        row.classList.toggle('waiting', team.is_active && team.status === 'waiting_pair');
         
         // Team name cell with status indicator
         const nameCell = row.insertCell();
@@ -1187,14 +1185,14 @@ function updateTeamsImmediate(teams) {
         // Status cell
         let statusText = 'Inactive';
         if (team.is_active) {
-            statusText = team.status === 'waiting_pair' ? 'Waiting Pair' : 'Active';
+            statusText = team.status === 'waiting_pair' ? 'Needs a partner' : 'Paired';
         }
         row.insertCell().textContent = statusText;
         row.insertCell().textContent = team.current_round_number || 0;
         
         // Statistics significance column
         const statsCell = row.insertCell();
-        let baseStatus = team.min_stats_sig ? '✅' : '⏳';
+        let baseStatus = team.min_stats_sig ? 'Yes' : 'Not yet';
         let awardsString = "";
 
         if (team.team_id === highestBalancedTrTeamId && highestBalancedTrTeamId !== null) {
@@ -1204,7 +1202,6 @@ function updateTeamsImmediate(teams) {
             awardsString += (awardsString ? " " : "") + "🏆";
         }
         statsCell.textContent = baseStatus + (awardsString ? " " + awardsString : "");
-        statsCell.style.textAlign = 'center';
         
         // Add trace_avg column (now Trace Average Statistic)
         const traceAvgCell = row.insertCell();
@@ -1218,7 +1215,6 @@ function updateTeamsImmediate(teams) {
                 if (typeof team.classic_stats.trace_average_statistic === 'number' &&
                     Math.abs(team.classic_stats.trace_average_statistic) >= 0.5) {
                     traceAvgCell.style.fontWeight = "bold";
-                    traceAvgCell.style.color = "#0022aa";
                 }
             } else {
                 traceAvgCell.innerHTML = "—";
@@ -1229,11 +1225,11 @@ function updateTeamsImmediate(teams) {
                 const successRate = team.new_stats.trace_average_statistic * 100; // Convert to percentage
                 const uncertainty = team.new_stats.trace_average_statistic_uncertainty;
                 const uncertaintyPercent = uncertainty ? uncertainty * 100 : null;
-                traceAvgCell.innerHTML = `${successRate.toFixed(1)}%${uncertaintyPercent ? ` ± ${uncertaintyPercent.toFixed(1)}%` : ''}`;
-                if (successRate >= 50) {
-                    traceAvgCell.style.fontWeight = "bold";
-                    traceAvgCell.style.color = "#0022aa";
-                }
+                traceAvgCell.innerHTML = `
+                    <div class="rate">
+                        <div class="rate-bar"><div style="width: ${successRate}%"></div></div>
+                        <span><strong>${successRate.toFixed(1)}%</strong>${uncertaintyPercent ? ` ± ${uncertaintyPercent.toFixed(1)}%` : ''}</span>
+                    </div>`;
             } else {
                 traceAvgCell.innerHTML = "—";
             }
@@ -1255,7 +1251,6 @@ function updateTeamsImmediate(teams) {
                     
                     if (Math.abs(balanceValue) >= 0.5) {
                         balanceCell.style.fontWeight = "bold";
-                        balanceCell.style.color = "#0022aa";
                     }
                 } catch (e) {
                     console.error("Error formatting classic mode same_item_balance", e);
@@ -1324,7 +1319,7 @@ function updateTeamsImmediate(teams) {
                     // Example: Highlight significant CHSH values
                     if (Math.abs(team.classic_stats.cross_term_combination_statistic) > 2) {
                         crossTermChshCell.style.fontWeight = "bold";
-                        crossTermChshCell.style.color = team.classic_stats.cross_term_combination_statistic > 2 ? "green" : "red";
+                        crossTermChshCell.style.color = team.classic_stats.cross_term_combination_statistic > 2 ? "var(--good-ink)" : "var(--bad-ink)";
                     }
                 }
             } else {
@@ -1526,7 +1521,7 @@ socket.on("game_state_update", (data) => {
     if (data.hasOwnProperty('paused')) {
         updatePauseButtonState(data.paused);
         document.getElementById("game-control-text").textContent =
-            data.paused ? "Game paused" : "Game in progress";
+            data.paused ? "Game paused" : "No talking";
         
         // Persist the current state
         localStorage.setItem('game_paused', data.paused.toString());

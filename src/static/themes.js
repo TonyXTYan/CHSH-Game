@@ -11,12 +11,6 @@ const THEMES = {
             X: 'X',
             Y: 'Y'
         },
-        questionBoxColors: {
-            1: '#e3f2fd', // Light blue (original)
-            2: '#e3f2fd', // Light blue (original)
-            default: '#f5f5f5' // Gray when not in team
-        },
-        questionTextColor: '#1565c0',
         gameRules: {
             classic: {
                 title: 'Game Rules',
@@ -101,12 +95,6 @@ const THEMES = {
             X: '🥬 Lettuce', 
             Y: '🍫 Chocolate'
         },
-        questionBoxColors: {
-            1: '#f3e5f5', // Light purple for player 1
-            2: '#fff9c4', // Light yellow for player 2
-            default: '#f5f5f5' // Gray when not in team
-        },
-        questionTextColor: '#4a148c', // Purple text
         gameRules: {
             classic: {
                 title: 'Cooking Rules',
@@ -183,17 +171,11 @@ const THEMES = {
         name: 'AQM Joe',
         description: 'Color and Food semantics with AQM Joe policy',
         items: {
-            A: 'Favourite Color?',
-            B: 'Favourite Color?',
-            X: 'Favourite Food?',
-            Y: 'Favourite Food?'
+            A: 'Color?',
+            B: 'Color?',
+            X: 'Food?',
+            Y: 'Food?'
         },
-        questionBoxColors: {
-            1: '#e8f5e9', // Light green
-            2: '#fffde7', // Light yellow
-            default: '#f5f5f5'
-        },
-        questionTextColor: '#1b5e20',
         gameRules: {
             classic: {
                 title: 'Game Rules',
@@ -290,6 +272,7 @@ class ThemeManager {
     
     // Short scoring guide for the current theme and mode, shown to players and on the dashboard.
     // `role` says which questions to expect, and `goal` how to win. Without a player number it describes both players.
+    // A rule has either the two `cards` it is about, or a `pair` of questions in words.
     getGuide(playerNumber) {
         if (this.currentTheme === 'aqmjoe') {
             return {
@@ -297,19 +280,20 @@ class ThemeManager {
                 goal: 'The team that scores in the highest share of rounds wins.',
                 answerTip: 'Follow your plan, not your real taste.',
                 rules: [
-                    { key: 'mixed', pair: 'Color + Food', score: 'Green with Peas, or Red with Carrots' },
-                    { key: 'food', pair: 'Food + Food', score: 'Not both Peas' },
-                    { key: 'color', pair: 'Color + Color', score: 'Any answers' }
+                    { cards: ['Green', 'Peas'], score: 'Scores' },
+                    { cards: ['Red', 'Carrots'], score: 'Scores' },
+                    { cards: ['Peas', 'Peas'], score: 'Misses' },
+                    { pair: 'Any other two foods', score: 'Scores' },
+                    { pair: 'Two colors', score: 'Scores' }
                 ]
             };
         }
 
-        const isFood = this.currentTheme === 'food';
-        const [a, b, x, y] = isFood ? ['🍞', '🥟', '🥬', '🍫'] : ['A', 'B', 'X', 'Y'];
+        const [a, b, x, y] = this.getShortItems();
         const { trueLabel, falseLabel } = this.getAnswerLabels();
         const rules = [
-            { key: 'differ', pair: `${b} + ${y}`, score: `Different answers: one ${trueLabel}, one ${falseLabel}` },
-            { key: 'same', pair: 'Any other pair', score: 'Same answer' }
+            { pair: `${b} and ${y}`, score: `Different answers: one ${trueLabel}, one ${falseLabel}` },
+            { pair: 'Any other pair', score: 'Same answer' }
         ];
 
         let role;
@@ -317,7 +301,7 @@ class ThemeManager {
         if (this.currentMode === 'classic') {
             role = `Each round, you each get ${a}, ${b}, ${x} or ${y}. You may get different ones.`;
             goal = 'Two prizes: 🏆 for the best scoring, and 🎯 for matching and balancing your answers when you both get the same question.';
-            rules.push({ key: 'balance', pair: 'Over the game', score: `Say ${trueLabel} about half the time` });
+            rules.push({ pair: 'Over the game', score: `Say ${trueLabel} about half the time` });
         } else if (playerNumber) {
             const [mine, partners] = playerNumber === 1 ? [[a, b], [x, y]] : [[x, y], [a, b]];
             role = `You get ${mine.join(' or ')}. Your partner gets ${partners.join(' or ')}.`;
@@ -327,32 +311,46 @@ class ThemeManager {
         return { role, goal, answerTip: 'Give the answer you planned.', rules };
     }
 
-    // Which rule of getGuide() decides a round, and whether the answers met it
+    getShortItems() {
+        return this.currentTheme === 'food' ? ['🍞', '🥟', '🥬', '🍫'] : ['A', 'B', 'X', 'Y'];
+    }
+
+    // The questions a player needs a planned answer for: { label, items }. AQM Joe asks the same thing for two items.
+    getPlanQuestions(playerNumber) {
+        if (this.currentTheme === 'aqmjoe') {
+            return [{ label: 'Color', items: ['A', 'B'] }, { label: 'Food', items: ['X', 'Y'] }];
+        }
+        const questions = ['A', 'B', 'X', 'Y'].map(item => ({ label: this.getItemDisplay(item), items: [item] }));
+        if (this.currentMode === 'classic' || !playerNumber) return questions;
+        return playerNumber === 1 ? questions.slice(0, 2) : questions.slice(2);
+    }
+
+    // Whether a round scored, and why
     judgeRound(p1Item, p2Item, p1Answer, p2Answer) {
         if (this.currentTheme === 'aqmjoe') {
             const foodCount = [p1Item, p2Item].filter(item => item === 'X' || item === 'Y').length;
             if (foodCount === 2) {
-                return { key: 'food', success: !(p1Answer && p2Answer) };
+                return { success: !(p1Answer && p2Answer), why: 'Two foods score, unless both are Peas.' };
             }
             return foodCount === 1
-                ? { key: 'mixed', success: p1Answer === p2Answer }
-                : { key: 'color', success: true };
+                ? { success: p1Answer === p2Answer, why: 'Green goes with Peas, Red with Carrots.' }
+                : { success: true, why: 'Two colors always score.' };
         }
+        const [, b, , y] = this.getShortItems();
         const shouldDiffer = [p1Item, p2Item].sort().join('') === 'BY';
         return {
-            key: shouldDiffer ? 'differ' : 'same',
-            success: (p1Answer !== p2Answer) === shouldDiffer
+            success: (p1Answer !== p2Answer) === shouldDiffer,
+            why: shouldDiffer ? `${b} and ${y} need different answers.` : 'This pair needs the same answer.'
         };
     }
 
     // Fills a table body with the scoring rules, for the player page and the dashboard
-    renderGuideRules(tableBody, guide, missedKey = null) {
+    renderGuideRules(tableBody, guide) {
         tableBody.replaceChildren(...guide.rules.map(rule => {
             const row = document.createElement('tr');
-            row.classList.toggle('missed', rule.key === missedKey);
             const pair = document.createElement('th');
             pair.scope = 'row';
-            pair.textContent = rule.pair;
+            pair.append(...(rule.cards ? rule.cards.map(createChip) : [rule.pair]));
             const score = document.createElement('td');
             score.textContent = rule.score;
             row.append(pair, score);
@@ -360,19 +358,6 @@ class ThemeManager {
         }));
     }
 
-    getQuestionBoxColor(playerNumber) {
-        const theme = this.getTheme();
-        if (playerNumber) {
-            return theme.questionBoxColors[playerNumber] || theme.questionBoxColors.default;
-        }
-        return theme.questionBoxColors.default;
-    }
-    
-    getQuestionTextColor() {
-        const theme = this.getTheme();
-        return theme.questionTextColor || '#1565c0';
-    }
-    
     getAnswerLabels(item) {
         // Returns { trueLabel, falseLabel } according to current theme and item
         if (this.currentTheme === 'aqmjoe') {
@@ -392,8 +377,6 @@ class ThemeManager {
         // Update game rules and winning conditions (doesn't need player data)
         this.updateGameRulesAndConditions();
         
-        // Note: Question box styling and player responsibility messages are handled
-        // by the app.js functions that have access to the proper player data
     }
     
     updateGameRulesAndConditions() {

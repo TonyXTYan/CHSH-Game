@@ -11,13 +11,16 @@ let currentGameMode = 'aqmjoe'; // Track current game mode
 let currentGameTheme = 'aqmjoe'; // Track current game theme
 let playerPosition = null; // Track player position (1 or 2)
 let lastRoundResults = null; // Track last round results for display
+let joinView = 'start'; // Before joining a team: 'start', 'create' or 'list'
+let latestTeams = []; // Every team that can be joined, from the last update
+let shownTeams = []; // Names in the list, newest first. Fixed while the list is open, so no row moves under a finger.
+let plans = loadPlans(); // {theme: {item: planned answer}}. Only this phone knows them.
 
 // DOM elements
 const statusMessage = document.getElementById('statusMessage');
 const teamSection = document.getElementById('teamSection');
 const questionSection = document.getElementById('questionSection');
 const teamNameInput = document.getElementById('teamNameInput');
-const createTeamBtn = document.getElementById('createTeamBtn');
 const availableTeams = document.getElementById('availableTeams');
 const inactiveTeams = document.getElementById('inactiveTeams');
 const gameHeader = document.getElementById('gameHeader');
@@ -27,7 +30,14 @@ const trueBtn = document.getElementById('trueBtn');
 const falseBtn = document.getElementById('falseBtn');
 const sessionInfo = document.getElementById('sessionInfo');
 const connectionStatus = document.getElementById('connectionStatus');
-const steps = document.getElementById('steps');
+const joinStart = document.getElementById('joinStart');
+const createTeamSection = document.getElementById('createTeamSection');
+const joinTeamSection = document.getElementById('joinTeamSection');
+const teamSearch = document.getElementById('teamSearch');
+const newTeamsBtn = document.getElementById('newTeamsBtn');
+const partnerSlots = document.getElementById('partnerSlots');
+const planCards = document.getElementById('planCards');
+const hand = document.getElementById('hand');
 const nextStep = document.getElementById('nextStep');
 const nextStepTitle = document.getElementById('nextStepTitle');
 const nextStepText = document.getElementById('nextStepText');
@@ -73,9 +83,62 @@ function updatePlayerPosition(position) {
 // Update button text based on current theme
 function updateButtonText() {
     const { trueLabel, falseLabel } = window.themeManager.getAnswerLabels(currentRound?.item);
-    trueBtn.textContent = trueLabel;
-    falseBtn.textContent = falseLabel;
-    updateAnswerAccessibilityLabels();
+    const planned = getPlannedAnswer(currentRound?.item);
+    [[trueBtn, trueLabel, true], [falseBtn, falseLabel, false]].forEach(([button, label, answer]) => {
+        const isPlanned = planned === answer;
+        fillCard(button, label, isPlanned ? 'Your plan' : '');
+        button.classList.toggle('picked', isPlanned);
+        button.setAttribute('aria-label', `Answer option: ${label}${isPlanned ? ', your plan' : ''}`);
+    });
+}
+
+function loadPlans() {
+    try {
+        return JSON.parse(sessionStorage.getItem('plans')) || {};
+    } catch {
+        return {};
+    }
+}
+
+function getPlannedAnswer(item) {
+    return plans[currentGameTheme]?.[item];
+}
+
+function planAnswer(items, answer) {
+    plans[currentGameTheme] = { ...plans[currentGameTheme], ...Object.fromEntries(items.map(item => [item, answer])) };
+    try {
+        sessionStorage.setItem('plans', JSON.stringify(plans)); // Survives a page refresh
+    } catch (error) {
+        console.warn('Could not remember the plan:', error);
+    }
+    renderPlanCards();
+}
+
+// One pair of cards for each question this player may get. A tap raises the card to play.
+function renderPlanCards() {
+    const focused = document.activeElement?.dataset.card;
+    planCards.replaceChildren(...window.themeManager.getPlanQuestions(playerPosition).map(({ label, items }) => {
+        const group = document.createElement('fieldset');
+        const legend = document.createElement('legend');
+        legend.textContent = label;
+        const pair = document.createElement('div');
+        pair.className = 'hand';
+        const { trueLabel, falseLabel } = window.themeManager.getAnswerLabels(items[0]);
+        [[trueLabel, true], [falseLabel, false]].forEach(([answerLabel, answer]) => {
+            const card = document.createElement('button');
+            const isPlanned = getPlannedAnswer(items[0]) === answer;
+            card.className = 'card plan-card';
+            card.dataset.card = items[0] + answer;
+            card.classList.toggle('picked', isPlanned);
+            card.setAttribute('aria-pressed', isPlanned);
+            fillCard(card, answerLabel);
+            card.addEventListener('click', () => planAnswer(items, answer));
+            pair.append(card);
+        });
+        group.append(legend, pair);
+        return group;
+    }));
+    if (focused) planCards.querySelector(`[data-card="${focused}"]`)?.focus();
 }
 
 function updateQuestionAccessibilityLabel(questionText) {
@@ -84,13 +147,6 @@ function updateQuestionAccessibilityLabel(questionText) {
     }
     const text = (questionText || '').trim();
     questionContainer.setAttribute('aria-label', text ? `Question: ${text}` : 'Question');
-}
-
-function updateAnswerAccessibilityLabels() {
-    const trueText = (trueBtn.textContent || 'True').trim();
-    const falseText = (falseBtn.textContent || 'False').trim();
-    trueBtn.setAttribute('aria-label', `Answer option: ${trueText}`);
-    falseBtn.setAttribute('aria-label', `Answer option: ${falseText}`);
 }
 
 // Update game mode (only log to console, don't show in UI)
@@ -103,7 +159,7 @@ function updateGameMode(mode) {
         window.themeManager.setMode(mode);
     }
     
-    updateGuide();
+    updateGameState();
 }
 
 // Update game theme
@@ -116,8 +172,7 @@ function updateGameTheme(theme) {
         window.themeManager.setTheme(theme);
     }
     
-    updateGuide();
-    updateButtonText();
+    updateGameState();
 }
 
 // Update the game header to show team name and player number
@@ -140,70 +195,62 @@ function hasAnswered() {
     return Boolean(currentRound && (currentRound.alreadyAnswered || currentRound.submittedAnswer !== undefined));
 }
 
-// What the player should do right now, as { step, title, text, waiting }
+// What the player should do right now, as { step, title, text }
 function getNextStep() {
     if (!currentTeam) {
         return {
-            step: 'team',
-            title: 'Find a partner',
-            text: 'You play in pairs, each on your own phone. One of you creates a team, then the other joins it.'
-        };
+            start: { step: 'join', title: 'Two players, one plan', text: 'Find a partner. You need a phone each.' },
+            create: { step: 'join', title: 'Name your team', text: 'Your partner will look for this name on their phone.' },
+            list: { step: 'join', title: 'Find your partner’s team', text: 'It shows up here once they start it.' }
+        }[joinView];
     }
     if (!isTeamReady()) {
         return {
-            step: 'team',
+            step: 'wait',
             title: 'Get your partner to join',
-            text: `On their phone, they open ${window.location.host} and tap Join next to “${currentTeam}”.`,
-            waiting: true
+            text: `They open ${window.location.host}, tap Join a team and pick “${currentTeam}”.`
         };
     }
     if (!gameStarted) {
+        const isAqmJoe = currentGameTheme === 'aqmjoe';
         return {
             step: 'plan',
-            title: 'Plan with your partner now',
-            text: 'Agree what you will each answer to every question. No talking once the host starts the game.'
+            title: 'Agree your plan',
+            text: `${isAqmJoe ? 'Raise one color and one food' : 'Raise a card for each question'}. Talk it over with your partner.`
         };
     }
     if (gamePaused) {
-        return { step: 'play', title: 'Paused', text: 'Wait for the host to resume the game.', waiting: true };
+        return { step: 'play', title: 'Paused', text: 'The host will carry on in a moment.' };
     }
     if (!currentRound) {
-        return { step: 'play', title: 'Get ready', text: 'No talking from now on.', waiting: true };
+        return { step: 'play', title: 'Get ready', text: 'No talking from now on.' };
     }
     if (hasAnswered()) {
-        return { step: 'play', title: 'Answer locked', text: 'Waiting for your partner.', waiting: true };
+        return { step: 'play', title: 'Locked in', text: 'Waiting for your partner.' };
     }
-    return {
-        step: 'play',
-        title: 'Tap an answer. No talking!',
-        text: window.themeManager.getGuide(playerPosition).answerTip
-    };
+    return { step: 'play', title: 'Tap a card. No talking!', text: window.themeManager.getGuide(playerPosition).answerTip };
 }
 
 // Update the next-step line, last round result and scoring guide
 function updateGuide() {
     const next = getNextStep();
-    steps.querySelectorAll('li').forEach(item => {
-        if (item.dataset.step === next.step) {
-            item.setAttribute('aria-current', 'step');
-        } else {
-            item.removeAttribute('aria-current');
-        }
-    });
     // Screen readers repeat a live region on every write, so only write changes
     if (nextStepTitle.textContent !== next.title) nextStepTitle.textContent = next.title;
     if (nextStepText.textContent !== next.text) nextStepText.textContent = next.text;
-    nextStep.classList.toggle('waiting', Boolean(next.waiting));
-    document.body.classList.toggle('playing', next.step === 'play');
 
-    const verdict = getLastRoundVerdict();
-    updateLastRound(verdict);
+    if (document.body.dataset.step !== next.step) {
+        document.body.dataset.step = next.step;
+        guide.open = next.step !== 'play'; // The player can still open it during the game
+        window.scrollTo(0, 0);
+    }
+
+    updateLastRound(getLastRoundVerdict());
 
     guide.hidden = !currentTeam;
     const guideContent = window.themeManager.getGuide(playerPosition);
     guideGoal.textContent = guideContent.goal;
     guideRole.textContent = guideContent.role;
-    window.themeManager.renderGuideRules(guideRules, guideContent, verdict && !verdict.success ? verdict.key : null);
+    window.themeManager.renderGuideRules(guideRules, guideContent);
 }
 
 function updateLastRound(verdict) {
@@ -213,11 +260,13 @@ function updateLastRound(verdict) {
         return;
     }
     lastRound.classList.add(verdict.success ? 'hit' : 'miss');
+    const answers = document.createElement('div');
     const title = document.createElement('strong');
-    title.textContent = verdict.success ? '✅ Last round scored' : '❌ Last round missed';
-    const answers = document.createElement('span');
-    answers.textContent = `You: ${verdict.mine} · Partner: ${verdict.partners}`;
-    lastRound.replaceChildren(title, answers);
+    title.textContent = verdict.success ? 'Scored!' : 'Missed';
+    answers.append(title, 'You', verdict.mine, 'Partner', verdict.partners);
+    const why = document.createElement('div');
+    why.textContent = verdict.why;
+    lastRound.replaceChildren(answers, why);
 }
 
 // Function to reset UI to initial state
@@ -229,6 +278,7 @@ function resetToInitialView() {
     currentTeamStatus = null; // Reset team status
     playerPosition = null; // Reset player position
     lastRoundResults = null;
+    joinView = 'list';
     currentGameMode = 'aqmjoe'; // Reset to default mode
     currentGameTheme = 'aqmjoe'; // Reset to default theme
     localStorage.removeItem('quizSessionData');
@@ -253,13 +303,17 @@ function updateGameState(newGameStarted = null, isReset = false) {
         lastRoundResults = null;
     }
 
-    // Forms are only useful before joining a team
-    document.getElementById('createTeamSection').hidden = Boolean(currentTeam);
-    document.getElementById('joinTeamSection').hidden = Boolean(currentTeam);
+    const isReady = isTeamReady();
+    joinStart.hidden = Boolean(currentTeam) || joinView !== 'start';
+    createTeamSection.hidden = Boolean(currentTeam) || joinView !== 'create';
+    joinTeamSection.hidden = Boolean(currentTeam) || joinView !== 'list';
+    partnerSlots.hidden = !currentTeam || isReady;
+    planCards.hidden = !currentTeam || !isReady;
+    if (!planCards.hidden) renderPlanCards();
 
-    const showQuestions = Boolean(currentTeam && gameStarted && isTeamReady());
-    teamSection.style.display = showQuestions ? 'none' : 'block';
-    questionSection.style.display = showQuestions ? 'block' : 'none';
+    const showQuestions = Boolean(currentTeam && gameStarted && isReady);
+    teamSection.hidden = showQuestions;
+    questionSection.hidden = !showQuestions;
 
     if (showQuestions) {
         renderQuestion();
@@ -277,9 +331,10 @@ function renderQuestion() {
     if (questionRound.textContent !== round) questionRound.textContent = round;
     updateQuestionAccessibilityLabel(text);
 
-    questionContainer.style.backgroundColor = window.themeManager.getQuestionBoxColor(playerPosition);
-    questionContainer.style.color = window.themeManager.getQuestionTextColor();
-    questionSection.classList.toggle('food-question', currentGameTheme === 'aqmjoe' && (item === 'X' || item === 'Y'));
+    questionItem.classList.toggle('long', text.length > 7);
+    hand.querySelectorAll('.other-card').forEach(card => {
+        card.hidden = currentGameTheme !== 'aqmjoe' || !item || card.dataset.items.includes(item);
+    });
     updateButtonText();
 }
 
@@ -288,9 +343,10 @@ function updateAnswerButtons() {
     const canAnswer = Boolean(currentRound) && isTeamReady() && !gamePaused && !hasAnswered();
     [[trueBtn, true], [falseBtn, false]].forEach(([button, answer]) => {
         button.disabled = !canAnswer;
-        button.classList.toggle('paused', gamePaused);
         button.classList.toggle('chosen', currentRound?.submittedAnswer === answer);
     });
+    // The card that was not played becomes the partner's empty place
+    hand.classList.toggle('answered', currentRound?.submittedAnswer !== undefined);
 }
 
 // Reset all game controls to their initial state
@@ -300,70 +356,71 @@ function resetGameControls() {
     updateGameState();
 }
 
-// Update available teams list
+// Update the teams that can be joined
 function updateTeamsList(teams) {
-    teams = teams || [];
+    latestTeams = (teams || []).slice().reverse(); // The server lists the oldest first
+    renderTeamsList();
+}
 
-    // Split teams into active and inactive
-    const activeTeamsList = teams.filter(team => team.is_active);
-    const inactiveTeamsList = teams.filter(team => !team.is_active);
-    
-    // Update active teams
-    if (activeTeamsList.length === 0) {
-        availableTeams.innerHTML = '<div class="team-item">No teams are waiting for a player yet.</div>';
-    } else {
-        availableTeams.innerHTML = '';
-        activeTeamsList.forEach(team => {
-            const teamElement = document.createElement('div');
-            teamElement.className = 'team-item';
-            
-            const nameSpan = document.createElement('span');
-            nameSpan.textContent = team.team_name;
-            
-            const joinButton = document.createElement('button');
-            joinButton.className = 'join-btn';
-            joinButton.setAttribute('data-team-name', team.team_name);
-            joinButton.setAttribute('aria-label', 'Join team: ' + team.team_name);
-            joinButton.textContent = 'Join';
-            joinButton.onclick = (e) => {
-                e.stopPropagation();
-                joinTeam(team.team_name);
-            };
-            
-            teamElement.appendChild(nameSpan);
-            teamElement.appendChild(joinButton);
-            availableTeams.appendChild(teamElement);
-        });
+function setJoinView(view) {
+    joinView = view;
+    if (view === 'list') {
+        teamSearch.value = '';
+        shownTeams = [];
+        renderTeamsList();
     }
-    
-    // Update inactive teams
-    document.getElementById('inactiveTeamsSection').hidden = inactiveTeamsList.length === 0;
-    if (inactiveTeamsList.length === 0) {
-        inactiveTeams.innerHTML = '';
-    } else {
-        inactiveTeams.innerHTML = '';
-        inactiveTeamsList.forEach(team => {
-            const teamElement = document.createElement('div');
-            teamElement.className = 'team-item inactive';
-            
-            const nameSpan = document.createElement('span');
-            nameSpan.textContent = team.team_name;
-            
-            const reactivateButton = document.createElement('button');
-            reactivateButton.className = 'reactivate-btn';
-            reactivateButton.setAttribute('data-team-name', team.team_name);
-            reactivateButton.setAttribute('aria-label', 'Reactivate and join: ' + team.team_name);
-            reactivateButton.textContent = 'Rejoin';
-            reactivateButton.onclick = (e) => {
-                e.stopPropagation();
-                reactivateTeam(team.team_name);
-            };
-            
-            teamElement.appendChild(nameSpan);
-            teamElement.appendChild(reactivateButton);
-            inactiveTeams.appendChild(teamElement);
-        });
+    showStatus('');
+    updateGameState();
+    window.scrollTo(0, 0);
+    if (view === 'create') teamNameInput.focus();
+}
+
+function renderTeamsList() {
+    const waiting = latestTeams.filter(team => team.is_active).map(team => team.team_name);
+    const isOpen = joinView === 'list' && !currentTeam;
+    // With no team left to tap, nothing can move under a finger
+    if (!isOpen || !shownTeams.some(name => waiting.includes(name))) shownTeams = waiting;
+
+    const search = teamSearch.value.trim().toLowerCase();
+    const matches = name => name.toLowerCase().includes(search);
+    const newCount = waiting.filter(name => !shownTeams.includes(name)).length;
+    newTeamsBtn.hidden = Boolean(search) || newCount === 0;
+    newTeamsBtn.textContent = `Show ${newCount} new team${newCount === 1 ? '' : 's'}`;
+
+    const names = search ? waiting.filter(matches) : shownTeams;
+    availableTeams.replaceChildren(...names.map(name => waiting.includes(name)
+        ? createTeamRow(name, 'join-btn', 'Join', 'Join team', joinTeam)
+        : createTeamRow(name, 'join-btn', 'Just filled up', 'Full')));
+    if (names.length === 0) {
+        const empty = document.createElement('p');
+        empty.textContent = search
+            ? `No waiting team matches “${teamSearch.value.trim()}”. Check the name on your partner’s phone.`
+            : 'No team is waiting yet. Is your partner starting one? It will show up here by itself.';
+        availableTeams.append(empty);
     }
+
+    const earlier = latestTeams.filter(team => !team.is_active && matches(team.team_name));
+    document.getElementById('inactiveTeamsSection').hidden = earlier.length === 0;
+    inactiveTeams.replaceChildren(...earlier.map(team =>
+        createTeamRow(team.team_name, 'reactivate-btn', 'Rejoin', 'Rejoin team', reactivateTeam)));
+}
+
+// A team in a list. Without onPick it cannot be tapped.
+function createTeamRow(teamName, className, note, spokenAction, onPick) {
+    const row = document.createElement('button');
+    row.className = `team-item ${className}`;
+    row.setAttribute('aria-label', `${spokenAction}: ${teamName}`);
+    const name = document.createElement('span');
+    name.textContent = teamName;
+    const noteText = document.createElement('span');
+    noteText.textContent = note;
+    row.append(name, noteText);
+    if (onPick) {
+        row.addEventListener('click', () => onPick(teamName));
+    } else {
+        row.disabled = true;
+    }
+    return row;
 }
 
 function reactivateTeam(teamName) {
@@ -570,6 +627,7 @@ const callbacks = {
 
     onTeamDisbanded: (data) => {
         currentTeam = null;
+        joinView = 'start';
         isCreator = false;
         currentRound = null;
         currentTeamStatus = null; // Reset team status
@@ -583,6 +641,7 @@ const callbacks = {
 
     onLeftTeam: (data) => {
         currentTeam = null;
+        joinView = 'start';
         isCreator = false;
         currentRound = null;
         currentTeamStatus = null; // Reset team status
@@ -596,12 +655,12 @@ const callbacks = {
 
     onGameModeChanged: (data) => {
         updateGameMode(data.mode);
-        showStatus('The host changed the game. Check the scoring rules below.', 'info');
+        showStatus('The host changed the game. Check how to score, below.', 'info');
     },
 
     onGameThemeChanged: (data) => {
         updateGameTheme(data.theme);
-        showStatus('The host changed the game. Check the scoring rules below.', 'info');
+        showStatus('The host changed the game. Check how to score, below.', 'info');
     },
     
     onGameStateSync: (data) => {
@@ -616,41 +675,33 @@ const callbacks = {
 
 // Initialize Socket.io
 const socket = io();
+followLook(socket);
 initializeSocketHandlers(socket, callbacks);
 
 // Event listeners
-createTeamBtn.addEventListener('click', createTeam);
+createTeamSection.addEventListener('submit', event => {
+    event.preventDefault();
+    createTeam();
+});
+document.getElementById('startTeamBtn').addEventListener('click', () => setJoinView('create'));
+document.getElementById('findTeamBtn').addEventListener('click', () => setJoinView('list'));
+document.querySelectorAll('.back-btn').forEach(button => button.addEventListener('click', () => setJoinView('start')));
+teamSearch.addEventListener('input', renderTeamsList);
+newTeamsBtn.addEventListener('click', () => {
+    shownTeams = [];
+    renderTeamsList();
+});
 trueBtn.addEventListener('click', () => submitAnswer(true));
 falseBtn.addEventListener('click', () => submitAnswer(false));
 
-// Initial accessibility labels for participant controls.
-updateQuestionAccessibilityLabel(questionItem.textContent || '');
-updateAnswerAccessibilityLabels();
-
-// Initialize all collapsible sections
-document.addEventListener('DOMContentLoaded', function() {
-    const collapsibleSections = document.querySelectorAll('.collapsible-section');
-    
-    collapsibleSections.forEach(function(section) {
-        const header = section.querySelector('.collapsible-header');
-        const indicator = section.querySelector('.toggle-indicator');
-        const content = section.querySelector('#inactiveTeams, .hint-content');
-        
-        if (header && indicator && content) {
-            header.addEventListener('click', function() {
-                indicator.classList.toggle('collapsed');
-                if (content.style.display === 'none') {
-                    content.style.display = 'block';
-                } else {
-                    content.style.display = 'none';
-                }
-            });
-            
-            // Initialize as collapsed
-            indicator.classList.add('collapsed');
-        }
-    });
+// Cards that never change
+['Red', 'Peas', 'Green', 'Carrots'].forEach(label => {
+    const card = document.createElement('div');
+    card.className = 'card';
+    fillCard(card, label);
+    document.getElementById('cardFan').append(card);
 });
+hand.querySelectorAll('.other-card').forEach(card => fillCard(card, card.dataset.label));
 
 // Initialize UI
 updateGameState();
@@ -670,9 +721,11 @@ function getLastRoundVerdict() {
         const { trueLabel, falseLabel } = window.themeManager.getAnswerLabels(item);
         const label = answer ? trueLabel : falseLabel;
         // Green, Red, Peas and Carrots already say which question it was
-        if (currentGameTheme === 'aqmjoe') return label;
+        if (currentGameTheme === 'aqmjoe') return createChip(label);
+        const answerText = document.createElement('strong');
         // The food emoji is enough, and keeps the line short on a phone
-        return `${window.themeManager.getItemDisplay(item).split(' ')[0]} ${label}`;
+        answerText.textContent = `${window.themeManager.getItemDisplay(item).split(' ')[0]} ${label}`;
+        return answerText;
     };
     const p1 = describe(last.p1_item, last.p1_answer);
     const p2 = describe(last.p2_item, last.p2_answer);

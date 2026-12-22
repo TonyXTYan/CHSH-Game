@@ -56,6 +56,7 @@ Backend stack: Flask + Flask-SocketIO + Eventlet + SQLAlchemy.
 - `src/sockets/team_management.py`: connect/disconnect, team join/create, reconnection
 - `src/sockets/game.py`: answer submission and round completion
 - `src/sockets/dashboard.py`: dashboard updates, selective cache invalidation, throttled broadcasting
+- `src/looks.py`: the looks a host can pick; their colors are in `src/static/looks.css`
 - `src/routes/static.py`: static file routes and `GET /api/server/id`
 - `src/static/`: player UI and host dashboard frontend assets
 
@@ -65,7 +66,8 @@ Backend stack: Flask + Flask-SocketIO + Eventlet + SQLAlchemy.
 - Legacy mode value `'new'` is normalized to `'simplified'`.
 - In `simplified` mode, player 1 gets A/B items and player 2 gets X/Y items; other modes allow all combinations.
 - In `classic` mode, the dashboard's main statistics are CHSH/correlation metrics. In `simplified` and `aqmjoe`, the main statistics are success-rate metrics.
-- `Stats Sig` is a combo-coverage eligibility gate for dashboard awards, not just a high round count. `simplified` requires the four ordered A/B x X/Y pairs with doubled repeats; `aqmjoe` and `classic` require all 16 ordered A/B/X/Y pairs.
+- `Enough rounds` (`min_stats_sig`) is a combo-coverage eligibility gate for dashboard awards, not just a high round count. `simplified` requires the four ordered A/B x X/Y pairs with doubled repeats; `aqmjoe` and `classic` require all 16 ordered A/B/X/Y pairs.
+- `state.game_look` sets only the colors of every page. `state.game_theme` sets the questions. Page styles must use the variables of `looks.css`, not fixed colors.
 - AQM Joe is the default mode. A short demo, such as 30 rounds, may still be ineligible for the trophy because AQM Joe samples all 16 ordered item pairs.
 - Teams progress independently. Different teams can intentionally be on different round numbers.
 - `Connected Players` currently counts all connected Socket.IO clients recorded in `state.connected_players`, including dashboard socket clients.

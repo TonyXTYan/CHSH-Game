@@ -13,70 +13,51 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
     <title>CHSH Game - Host Dashboard</title>
+    <link rel="stylesheet" href="/static/looks.css">
     <link rel="stylesheet" href="/static/dashboard.css">
+    <script src="/static/looks.js"></script>
 </head>
 <body>
-    <div class="header-parent-container">
-        <div class="metric-card qr-code-container">
-            <h3>Join the game</h3>
-            <p><a id="join-link" target="_blank"></a></p>
-            <div style="display: flex; justify-content: center; align-items: center;">
-                <img id="join-qr-code" alt="QR code to join the game" hidden>
+    <header>
+        <div class="title-line">
+            <span id="dashboard-title">CHSH Game - Host Dashboard</span>
+            <span id="connection-status-dash">Connecting...</span>
+        </div>
+        <div class="headline">
+            <h1 id="game-control-text">Find a partner and join</h1>
+            <div class="game-controls host-only">
+                <button id="pause-game-btn" onclick="togglePause()" aria-label="Pause game">Pause</button>
+                <button id="start-game-btn" onclick="startGame()" aria-label="Start game">Start Game</button>
             </div>
         </div>
-        <div class="right-content-container">
-            <h1 id="dashboard-title">CHSH Game - Host Dashboard</h1>
-            <div id="connection-status-dash">Connecting...</div>
-            <div class="panel metrics">
-                <div class="metric-card comprehensive-stats">
-                    <div class="stats-grid">
-                        <div class="stat-item">
-                            <div class="stat-label">Active Teams</div>
-                            <div class="stat-value" id="active-teams-count">0</div>
-                        </div>
-                        <div class="stat-item">
-                            <div class="stat-label">Connected Clients</div>
-                            <div class="stat-value" id="connected-players-count">0</div>
-                        </div>
-                        <div class="stat-item">
-                            <div class="stat-label">Paired Players</div>
-                            <div class="stat-value" id="ready-players-count">0</div>
-                        </div>
-                        <div class="stat-item">
-                            <div class="stat-label">Total Responses</div>
-                            <div class="stat-value" id="total-responses-count">0</div>
-                        </div>
-                    </div>
-                </div>
-                <div class="metric-card">
-                    <h3 id="game-control-text">Game Control</h3>
-                    <div class="game-controls host-only">
-                        <button id="start-game-btn" onclick="startGame()" style="border: 2px solid #4CAF50;" aria-label="Start game">Start Game</button>
-                        <button id="pause-game-btn" onclick="togglePause()" style="border: 2px solid #FFC107;" aria-label="Pause game">Pause</button>
-                    </div>
-                </div>
-            </div>
-        </div>
-    </div>
+        <dl class="stats">
+            <div><dt>Active Teams</dt><dd id="active-teams-count">0</dd></div>
+            <div><dt>Paired Players</dt><dd id="ready-players-count">0</dd></div>
+            <div><dt>Connected Clients</dt><dd id="connected-players-count">0</dd></div>
+            <div><dt>Total Responses</dt><dd id="total-responses-count">0</dd></div>
+        </dl>
+    </header>
 
-    <div class="dashboard-container">
-        <details id="how-to-play" class="panel how-to-play" open>
-            <summary>How to play</summary>
-            <div class="how-to-play-content">
-                <ol>
-                    <li><strong>Team up.</strong> One of you creates a team, the other joins it on their own phone.</li>
-                    <li><strong>Plan.</strong> Agree what you will each answer to every question.</li>
-                    <li><strong>Play.</strong> Once the game starts, no talking. <span id="how-to-play-tip"></span></li>
-                </ol>
-                <div>
-                    <p><strong id="how-to-play-goal"></strong></p>
-                    <p id="how-to-play-role"></p>
-                    <table><tbody id="how-to-play-rules"></tbody></table>
-                </div>
-            </div>
-        </details>
+    <main>
+        <section id="join-panel" class="panel" aria-label="Join the game">
+            <div class="qr-code"><img id="join-qr-code" alt="QR code to join the game" hidden></div>
+            <p><span class="join-late">Late? Join at</span> <a id="join-link" target="_blank"></a></p>
+        </section>
 
-        <div class="panel">
+        <section id="how-to-play" aria-label="How to play">
+            <ol>
+                <li>One of you starts a team. The other picks it from the list.</li>
+                <li>Agree what you will each answer to every question.</li>
+                <li>When the game starts, stop talking. <span id="how-to-play-tip"></span></li>
+            </ol>
+            <div>
+                <table class="rules"><tbody id="how-to-play-rules"></tbody></table>
+                <p id="how-to-play-role"></p>
+                <p id="how-to-play-goal"></p>
+            </div>
+        </section>
+
+        <section id="teams-panel" class="panel">
             <div class="panel-header">
                 <div id="teams-header" onclick="toggleTeamsStream()">
                     <h2>Teams</h2>
@@ -85,13 +66,8 @@
                     <button id="toggle-teams-btn" onclick="event.stopPropagation(); toggleTeamsStream()" class="toggle-off">OFF</button>
                 </div>
                 <div class="team-filters">
-                    <label>
-                        <img class="refresh-icon" src="https://upload.wikimedia.org/wikipedia/commons/thumb/b/bc/Refresh_icon.png/250px-Refresh_icon.png" alt="refresh">
-                        
-                        <input type="checkbox" id="show-inactive">
-                        Show Inactive Teams
-                    </label>
-                    <select id="sort-teams">
+                    <label><input type="checkbox" id="show-inactive"> Show Inactive Teams</label>
+                    <select id="sort-teams" aria-label="Sort teams">
                         <option value="status">Sort by Status</option>
                         <option value="name">Sort by Name</option>
                         <option value="date">Sort by Last Active</option>
@@ -104,7 +80,7 @@
                     <th>Team Name</th>
                     <th>Status</th>
                     <th>Current Round</th>
-                    <th>Stats Sig</th>
+                    <th>Enough rounds to win</th>
                     <th id="header-stat1">Trace Avg ⏐⟨Tr⟩⏐</th>
                     <th id="header-stat2">Balance</th>
                     <th id="header-stat3">Balanced ⏐⟨Tr⟩⏐ 🎯</th>
@@ -114,7 +90,10 @@
                 <tbody></tbody>
             </table>
             <p id="no-active-teams">No active teams yet.</p>
-        </div>
+        </section>
+    </main>
+
+    <div class="more">
         
         <!-- Modal/popup for team details -->
         <div id="team-details-modal" class="modal">
@@ -231,6 +210,14 @@
                     </div>
                 </div>
 
+                <!-- Look Control -->
+                <div class="control-section">
+                    <h4>Look</h4>
+                    <label for="look-dropdown">Colors of every phone and dashboard:</label>
+                    <select id="look-dropdown" class="control-btn"></select>
+                    <p>The questions, rules and scores stay the same.</p>
+                </div>
+
                 <!-- Theme Control -->
                 <div class="control-section">
                     <h4>Theme</h4>
@@ -304,8 +291,10 @@
 
     <script src="/static/join.js"></script>
     <script src="https://cdn.socket.io/4.6.0/socket.io.min.js"></script>
+    <script src="/static/cards.js"></script>
     <script src="/static/themes.js"></script>
     <script src="/static/dashboard.js"></script>
     <script src="/static/how-to-play.js"></script>
+    <script src="/static/look-menu.js"></script>
 </body>
 </html>

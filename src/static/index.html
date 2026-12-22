@@ -13,137 +13,99 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
     <title>CHSH Game - Participant</title>
+    <link rel="stylesheet" href="/static/looks.css">
     <link rel="stylesheet" href="/static/styles.css">
+    <script src="/static/looks.js"></script>
 </head>
 <body>
     <div class="connection-status" id="connectionStatus"></div>
-    <div class="container">
-        <h1 id="gameHeader">CHSH Game</h1>
-        <ol id="steps" class="steps">
-            <li data-step="team">Team up</li>
-            <li data-step="plan">Plan</li>
-            <li data-step="play">Play</li>
-        </ol>
-        <!-- What the player should do right now -->
-        <div id="nextStep" class="next-step" role="status" aria-live="polite">
-            <strong id="nextStepTitle"></strong>
-            <span id="nextStepText"></span>
-        </div>
-        <div id="statusMessage" class="status-message info">Connecting to server...</div>
-        
-        <!-- Team Creation/Join Section -->
-        <div id="teamSection">
-            <!-- Create Team Form -->
-            <div id="createTeamSection">
-                <h3>Create a new team</h3>
-                <div class="form-group">
-                    <input type="text" id="teamNameInput" placeholder="Enter Team Name" aria-label="Team name" maxlength="50">
-                </div>
-                <button id="createTeamBtn" aria-label="Create team">Create Team</button>
+    <main class="container">
+        <div class="screen">
+            <h1 id="gameHeader">CHSH Game</h1>
+            <!-- What the player should do right now -->
+            <div id="nextStep" class="next-step" role="status" aria-live="polite">
+                <strong id="nextStepTitle"></strong>
+                <span id="nextStepText"></span>
             </div>
-            
-            <!-- Join Team Section -->
-            <div id="joinTeamSection">
-                <!-- Active Teams Section -->
-                <h3>Or join your partner's team</h3>
-                <div id="availableTeams" class="team-list">
-                    <div class="team-item">No teams are waiting for a player yet.</div>
+            <div id="statusMessage" class="status-message info">Connecting to server...</div>
+
+            <!-- Before the game starts -->
+            <div id="teamSection">
+                <div id="joinStart">
+                    <div id="cardFan" class="card-fan" aria-hidden="true"></div>
+                    <button id="startTeamBtn" class="button">Start a team</button>
+                    <button id="findTeamBtn" class="button secondary">Join a team</button>
                 </div>
 
-                <!-- Inactive Teams Section -->
-<div id="inactiveTeamsSection" class="collapsible-section" hidden>
-    <div class="collapsible-header">
-        <h3 class="toggle-target">Rejoin an earlier team</h3>
-        <span class="toggle-indicator">▼</span>
-    </div>
-    <div id="inactiveTeams" class="team-list" style="display: none; border: 2px dashed #FFC107; padding: 10px;">
-        <div class="team-item inactive">No inactive teams available. Reactivate a team to join!</div>
-    </div>
-</div>
+                <form id="createTeamSection" hidden>
+                    <label for="teamNameInput">Team name</label>
+                    <input type="text" id="teamNameInput" maxlength="50" autocomplete="off">
+                    <button id="createTeamBtn" class="button">Start team</button>
+                    <button type="button" class="button-link back-btn">Back</button>
+                </form>
+
+                <div id="joinTeamSection" hidden>
+                    <label for="teamSearch">Find by team name</label>
+                    <input type="search" id="teamSearch" autocomplete="off">
+                    <button id="newTeamsBtn" class="button secondary" hidden></button>
+                    <div id="availableTeams" class="team-list"></div>
+                    <details id="inactiveTeamsSection" class="hint" hidden>
+                        <summary>Rejoin an earlier team</summary>
+                        <div id="inactiveTeams" class="team-list"></div>
+                    </details>
+                    <button type="button" class="button-link back-btn">Back</button>
+                </div>
+
+                <div id="partnerSlots" class="hand" hidden>
+                    <div class="card">You</div>
+                    <div class="card empty">Partner</div>
+                </div>
+
+                <div id="planCards" class="plan-cards" hidden></div>
             </div>
-        </div>
-        
-        <!-- Question Section (Initially Hidden) -->
-        <div id="questionSection" class="hidden">
-            <div class="question-container">
+
+            <div id="questionSection" hidden>
                 <div id="lastRound" class="last-round"></div>
                 <div class="question" id="questionContainer" role="status" aria-live="polite" aria-atomic="true">
                     <span id="questionRound" class="question-round"></span>
                     <span id="questionItem"></span>
                 </div>
-                <div class="answer-buttons">
-                    <button id="trueBtn" class="answer-button true-button" aria-label="Answer true">True</button>
-                    <button id="falseBtn" class="answer-button false-button" aria-label="Answer false">False</button>
+                <!-- AQM Joe shows all four cards, and the two that do not fit the question stay small -->
+                <div id="hand" class="hand">
+                    <span class="card other-card" data-items="AB" data-label="Green" aria-hidden="true"></span>
+                    <span class="card other-card" data-items="AB" data-label="Red" aria-hidden="true"></span>
+                    <button id="trueBtn" class="card answer-button"></button>
+                    <button id="falseBtn" class="card answer-button"></button>
+                    <span class="card other-card" data-items="XY" data-label="Peas" aria-hidden="true"></span>
+                    <span class="card other-card" data-items="XY" data-label="Carrots" aria-hidden="true"></span>
                 </div>
             </div>
         </div>
-        
-        <!-- Scoring guide, shown once the player is in a team -->
-        <div id="guide" class="guide" hidden>
-            <h2>How to score</h2>
-            <p id="guideGoal"></p>
+
+        <!-- Scoring guide, shown once the player is in a team. It is folded during the game. -->
+        <details id="guide" class="hint" hidden open>
+            <summary>How to score</summary>
+            <table class="rules"><tbody id="guideRules"></tbody></table>
             <p id="guideRole"></p>
-            <table><tbody id="guideRules"></tbody></table>
-        </div>
+            <p id="guideGoal"></p>
+        </details>
 
-        <!-- Hint Sections -->
-        <div class="hint-sections" style="margin-top: 30px;">
-            <!-- Game Rules Section -->
-            <div class="collapsible-section">
-                <div class="collapsible-header">
-                    <h3 id="game-rules-title" class="toggle-target">Game Rules</h3>
-                    <span class="toggle-indicator">▼</span>
-                </div>
-                <div id="game-rules-content" class="hint-content" style="display: none; border: 2px solid #9900ff; padding: 15px; margin-top: 10px; border-radius: 5px; background-color: #f9f9f9;">
-                    <ul style="margin: 0; padding-left: 20px;">
-                        <li>Discuss and agree on a shared strategy before the game starts.</li>
-                        <li><strong>Do not</strong> communicate during the game.</li>
-                        <li>Watch the dashboard to see your teams' progress.</li>
-                        <li>Focus on <strong>consistency</strong> rather than <strong>randomness</strong>.</li>
-                        <li>Keep this tab open to stay connected.</li>
-                    </ul>
-                </div>
-            </div>
-
-            <!-- Winning Conditions Section -->
-            <div class="collapsible-section" style="margin-top: 15px;">
-                <div class="collapsible-header">
-                    <h3 id="winning-conditions-title" class="toggle-target">Winning Conditions</h3>
-                    <span class="toggle-indicator">▼</span>
-                </div>
-                <div id="winning-conditions-content" class="hint-content" style="display: none; border: 2px solid #9900ff; padding: 15px; margin-top: 10px; border-radius: 5px; background-color: #f9f9f9;">
-                    <div style="margin-bottom: 15px;">
-                        <strong>🎯 Best Balanced ⏐⟨Tr⟩⏐ (Consistency):</strong>
-                        <ul style="margin: 5px 0; padding-left: 20px;">
-                            <li>If you and your partner are asked the <strong>same question</strong> (A/A, B/B, X/X, or Y/Y), aim to give the <strong>same answer</strong> (True/True or False/False).</li>
-                            <li>To achieve balance, your answers should be  <strong>50% True</strong> and <strong>50% False</strong>.</li>
-                            <li>The score is computed as:
-                                <ul style="margin: 5px 0; padding-left: 20px;">
-                                    <li><strong>⟨Tr⟩ = Trace / 4</strong>: ±1 if teammates always agree, 0 if always disagree.</li>
-                                    <li><strong>Balance</strong> = 1 if your answers are evenly split between True and False, 0 if always the same.</li>
-                                    <li><strong>Final score</strong>:  
-                                        <code>Balanced |⟨Tr⟩| = 0.5 × (Balance + |⟨Tr⟩|)</code>
-                                    </li>
-                                </ul>
-                            </li>
-                        </ul>
-                    </div>
-                    <div>
-                        <strong>🏆 Best CHSH (Correlation):</strong>
-                        <ul style="margin: 5px 0; padding-left: 20px;">
-                            <li>If one of you receives <strong>B</strong> and the other <strong>Y</strong>, you should try to give <strong>different answers</strong> (one True, one False).</li>
-                            <li>For all other question combinations, you should give the <strong>same answer</strong> as much as possible.</li>
-                            <li>The maximum possible value for CHSH is 4</li>
-                        </ul>
-                    </div>
-                </div>
-            </div>
+        <div id="hints">
+            <details class="hint">
+                <summary id="game-rules-title">Game Rules</summary>
+                <div id="game-rules-content"></div>
+            </details>
+            <details class="hint">
+                <summary id="winning-conditions-title">Winning Conditions</summary>
+                <div id="winning-conditions-content"></div>
+            </details>
         </div>
 
         <div class="session-info" id="sessionInfo">Session ID: <span class="session-id"></span></div>
-    </div>
+    </main>
 
     <script src="https://cdn.socket.io/4.6.0/socket.io.min.js"></script>
+    <script src="/static/cards.js"></script>
     <script src="/static/themes.js"></script>
     <script src="/static/socket-handlers.js"></script>
     <script src="/static/app.js"></script>

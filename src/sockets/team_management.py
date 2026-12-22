@@ -207,7 +207,8 @@ def handle_connect() -> None:
             'game_started': state.game_started,
             'available_teams': get_available_teams_list(),
             'game_mode': state.game_mode,
-            'game_theme': state.game_theme
+            'game_theme': state.game_theme,
+            'game_look': state.game_look
         })  # type: ignore
     except Exception as e:
         logger.error(f"Error in handle_connect: {str(e)}", exc_info=True)

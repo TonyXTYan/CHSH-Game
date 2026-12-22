@@ -6,6 +6,7 @@ from functools import lru_cache
 from sqlalchemy.orm import joinedload
 from src.broadcast import Coalescer
 from src.config import app, socketio, db
+from src.looks import GAME_LOOKS
 from src.state import state
 from src.models.quiz_models import Teams, Answers, PairQuestionRounds, ItemEnum
 from src.game_logic import QUESTION_ITEMS, TARGET_COMBO_REPEATS, get_effective_combo_repeats
@@ -588,6 +589,23 @@ def on_set_theme_and_mode(data: Dict[str, Any]) -> None:
     except Exception as e:
         logger.error(f"Error in on_set_theme_and_mode: {str(e)}", exc_info=True)
         emit('error', {'message': 'An error occurred while setting theme and mode'})  # type: ignore
+
+@socketio.on('change_game_look')
+def on_change_game_look(data: Any) -> None:
+    """Change the colors of every page. The questions, rules and scores stay the same."""
+    sid = request.sid  # type: ignore
+    if sid not in state.dashboard_clients:
+        emit('error', {'message': 'Unauthorized: Not a dashboard client'})
+        return
+    if _reject_view_only(sid):
+        return
+    look = data.get('look') if isinstance(data, dict) else None
+    if not isinstance(look, str) or look not in GAME_LOOKS:
+        emit('error', {'message': f'Unsupported look. Supported looks: {", ".join(GAME_LOOKS)}'})
+        return
+    state.game_look = look
+    logger.info(f"Game look changed to: {look}")
+    socketio.emit('game_look_changed', {'look': look})
 
 @selective_cache(_hash_cache)
 def compute_team_hashes(team_name: str) -> Tuple[str, str]:

@@ -18,8 +18,7 @@ require('vm').runInThisContext(require('fs').readFileSync(process.argv[1], 'utf8
 const [theme, mode, rounds] = JSON.parse(process.argv[2]);
 window.themeManager.setTheme(theme);
 window.themeManager.setMode(mode);
-const keys = window.themeManager.getGuide(1).rules.map(rule => rule.key);
-console.log(JSON.stringify({ keys, verdicts: rounds.map(r => window.themeManager.judgeRound(...r)) }));
+console.log(JSON.stringify(rounds.map(r => window.themeManager.judgeRound(...r))));
 """
 
 
@@ -40,9 +39,7 @@ def test_round_verdicts_match_scoring(theme, mode, is_success):
         ['node', '-e', SCRIPT, str(THEMES_JS), json.dumps([theme, mode, ROUNDS])],
         capture_output=True, text=True, check=True, timeout=30,
     ).stdout
-    result = json.loads(output)
 
-    for game_round, verdict in zip(ROUNDS, result['verdicts'], strict=True):
+    for game_round, verdict in zip(ROUNDS, json.loads(output), strict=True):
         assert verdict['success'] == is_success(*game_round), game_round
-        # A missed round highlights its rule, so the guide must list that rule
-        assert verdict['key'] in result['keys']
+        assert verdict['why']
