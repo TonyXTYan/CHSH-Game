@@ -5,6 +5,24 @@ const socket = io(window.location.origin, {
 });
 const connectionStatusDiv = document.getElementById("connection-status-dash");
 
+// /dashboard/view watches the game without controlling it. The server enforces this; the page only hides the controls.
+const isViewOnly = window.location.pathname === '/dashboard/view';
+const idleGameText = isViewOnly ? "Game not started" : "Game Control";
+if (isViewOnly) {
+    document.body.classList.add('view-only');
+    document.title = "CHSH Game - View-only Dashboard";
+    document.getElementById("dashboard-title").textContent = document.title;
+    document.getElementById("game-control-text").textContent = idleGameText;
+}
+
+function joinDashboard() {
+    if (isViewOnly) {
+        socket.emit('dashboard_join', { view_only: true });
+    } else {
+        socket.emit('dashboard_join');
+    }
+}
+
 // Event delegation for theme dropdown (since it's in hidden advanced controls)
 document.addEventListener('change', (event) => {
     if (event.target.id === 'theme-dropdown') {
@@ -22,7 +40,7 @@ let currentGameTheme = 'aqmjoe';
 document.addEventListener('visibilitychange', () => {
     if (document.visibilityState === 'visible') {
         console.log('Page became visible - requesting update');
-        socket.emit('dashboard_join');
+        joinDashboard();
     }
 });
 
@@ -341,7 +359,7 @@ function resetButtonToInitialState(btn) {
     btn.className = "";  // Remove all classes to get default blue styling
     btn.onclick = startGame;
     confirmingStop = false;
-    document.getElementById("game-control-text").textContent = "Game Control";
+    document.getElementById("game-control-text").textContent = idleGameText;
 }
 
 socket.on("connect", async () => {
@@ -376,7 +394,7 @@ socket.on("connect", async () => {
     // Reset game button state on reconnect
     const startBtn = document.getElementById("start-game-btn");
     resetButtonToInitialState(startBtn);
-    socket.emit("dashboard_join"); // Notify backend that a dashboard client has joined
+    joinDashboard(); // Notify backend that a dashboard client has joined
     
     // Notify server about teams streaming preference immediately after connecting
     socket.emit('set_teams_streaming', { enabled: teamsStreamEnabled });
@@ -492,7 +510,7 @@ window.addEventListener('load', () => {
             pauseBtn.style.display = "none";
         }
         if (gameControlText) {
-            gameControlText.textContent = "Game Control";
+            gameControlText.textContent = idleGameText;
         }
     }
     
@@ -606,7 +624,7 @@ socket.on("game_reset_complete", () => {
         resetBtn.className = "control-btn reset-btn";
     }
     
-    gameControlText.textContent = "Game Control";
+    gameControlText.textContent = idleGameText;
     document.getElementById("pause-game-btn").style.display = "none";
     
     answerLogTableBody.innerHTML = "";
@@ -619,7 +637,7 @@ socket.on("game_reset_complete", () => {
     localStorage.removeItem('game_paused');
     localStorage.removeItem('game_state_last_update');
     
-    socket.emit('dashboard_join');
+    joinDashboard();
 });
 
 function handleResetGame() {
@@ -774,7 +792,7 @@ socket.on("dashboard_update", (data) => {
         } else {
             pauseBtn.style.display = "none";
             // Also ensure game control text is reset if game is not started
-            document.getElementById("game-control-text").textContent = "Game Control";
+            document.getElementById("game-control-text").textContent = idleGameText;
         }
     }
     
@@ -843,7 +861,7 @@ socket.on("new_answer_for_dashboard", (data) => {
     // Refresh team details if this answer is from the currently viewed team
     if (data.team_id === currentlyViewedTeamId) {
         // Get fresh team data
-        socket.emit('dashboard_join');
+        joinDashboard();
     }
 });
 

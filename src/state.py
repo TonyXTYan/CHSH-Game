@@ -9,6 +9,7 @@ class AppState:
         self.player_to_team = {}  # {sid: team_name}
         self.connected_players = set()  # All connected player SIDs
         self.dashboard_clients = set() # Stores SIDs of connected dashboard clients
+        self.view_only_dashboards = set()  # The dashboard_clients that get updates but may not control the game
         self.game_started = False # Track if game has started
         self.game_paused = False # Track if game is paused
         self.answer_stream_enabled = False # Track if answer streaming is enabled
@@ -41,6 +42,7 @@ class AppState:
         self.player_to_team.clear()
         self.connected_players.clear()
         self.dashboard_clients.clear()
+        self.view_only_dashboards.clear()
         self.team_id_to_name.clear()
         self.disconnected_players.clear()
         self.game_started = False
