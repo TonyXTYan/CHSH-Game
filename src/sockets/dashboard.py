@@ -343,6 +343,20 @@ def _get_team_id_from_name(team_name: str) -> Optional[int]:
         logger.error(f"Error getting team_id for team_name {team_name}: {str(e)}", exc_info=True)
         return None
 
+def _get_answer_slot(answer: Any, db_team: Any) -> Optional[int]:
+    """Which player (1 or 2) gave an answer.
+
+    The slot saved with the answer stays right after a player reconnects with a new session ID.
+    Answers saved without one are matched to the team's current session IDs.
+    """
+    if answer.player_slot in (1, 2):
+        return answer.player_slot
+    if answer.player_session_id == db_team.player1_session_id:
+        return 1
+    if answer.player_session_id == db_team.player2_session_id:
+        return 2
+    return None
+
 def _periodic_cleanup_dashboard_clients() -> None:
     """
     Periodic cleanup of stale dashboard client data.
@@ -588,20 +602,6 @@ def on_set_theme_and_mode(data: Dict[str, Any]) -> None:
     except Exception as e:
         logger.error(f"Error in on_set_theme_and_mode: {str(e)}", exc_info=True)
         emit('error', {'message': 'An error occurred while setting theme and mode'})  # type: ignore
-
-def _get_answer_slot(answer: Any, db_team: Any) -> Optional[int]:
-    """Which player (1 or 2) gave an answer.
-
-    The slot saved with the answer stays right after a player reconnects with a new session ID.
-    Answers saved without one are matched to the team's current session IDs.
-    """
-    if answer.player_slot in (1, 2):
-        return answer.player_slot
-    if answer.player_session_id == db_team.player1_session_id:
-        return 1
-    if answer.player_session_id == db_team.player2_session_id:
-        return 2
-    return None
 
 @selective_cache(_hash_cache)
 def compute_team_hashes(team_name: str) -> Tuple[str, str]:
