@@ -9,7 +9,7 @@ import src.sockets.dashboard as dashboard
 import src.sockets.game  # noqa: F401  (these imports register the socket handlers)
 import src.sockets.team_management  # noqa: F401
 from src.config import app, socketio
-from src.models.quiz_models import Answers, PairQuestionRounds, Teams, db
+from src.models.quiz_models import Answers, PairQuestionRounds, Teams, add_missing_columns, db
 from src.state import state
 
 TEAM = 'Reconnectors'
@@ -183,8 +183,6 @@ def test_answer_slot(slot, sid, expected):
 
 
 def test_startup_adds_player_slot_to_an_older_database(tmp_path):
-    from src.main import add_missing_columns
-
     engine = create_engine(f'sqlite:///{tmp_path / "old.db"}')
     db.metadata.create_all(engine)
     with engine.begin() as connection:

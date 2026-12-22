@@ -5,7 +5,7 @@ import uuid
 import logging
 import eventlet
 import greenlet
-from sqlalchemy import inspect, text
+from sqlalchemy import text
 
 # Configure logging for main module
 logging.basicConfig(
@@ -18,7 +18,7 @@ logger = logging.getLogger(__name__)
 sys.path.insert(0, os.path.dirname(os.path.dirname(__file__)))
 
 from src.config import app, socketio, db
-from src.models.quiz_models import Teams, Answers, PairQuestionRounds
+from src.models.quiz_models import Teams, Answers, PairQuestionRounds, add_missing_columns
 from src.state import state
 
 # Unique ID for server instance
@@ -60,12 +60,6 @@ def _shut_down():
         logger.error(f"Error during shutdown: {e}")
     finally:
         eventlet.kill(_main_greenlet, SystemExit(0))
-
-def add_missing_columns(engine):
-    """Upgrade a database made by an older version: create_all does not change existing tables."""
-    if 'player_slot' not in [column['name'] for column in inspect(engine).get_columns('answers')]:
-        with engine.begin() as connection:
-            connection.execute(text("ALTER TABLE answers ADD COLUMN player_slot INTEGER"))
 
 # Initialize the database tables
 with app.app_context():

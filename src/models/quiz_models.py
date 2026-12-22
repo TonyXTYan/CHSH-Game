@@ -1,4 +1,5 @@
 from flask_sqlalchemy import SQLAlchemy
+from sqlalchemy import inspect, text
 import enum
 
 db = SQLAlchemy()
@@ -60,3 +61,9 @@ class PairQuestionRounds(db.Model):  # type: ignore
         db.Index('idx_rounds_team_timestamp', 'team_id', 'timestamp_initiated'),
         db.Index('idx_rounds_team_items', 'team_id', 'player1_item', 'player2_item'),
     )
+
+def add_missing_columns(engine):
+    """Upgrade a database made by an older version: create_all does not change existing tables."""
+    if 'player_slot' not in [column['name'] for column in inspect(engine).get_columns('answers')]:
+        with engine.begin() as connection:
+            connection.execute(text("ALTER TABLE answers ADD COLUMN player_slot INTEGER"))
