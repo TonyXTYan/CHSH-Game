@@ -152,6 +152,21 @@ class TestPerTeamCache:
         dashboard._refresh_team_data_in_batches()
         assert all(dashboard._team_data_is_fresh(team) for team in Teams.query.all())
 
+    def test_team_that_changes_during_a_refresh_is_recomputed(self, two_teams):
+        real = dashboard._process_single_team_optimized
+
+        def change_beta_after_the_queries(*args):
+            if args[1] == 'alpha':
+                start_new_round_for_pair('beta')
+            return real(*args)
+
+        teams = Teams.query.order_by(Teams.team_id).all()
+        with patch.object(dashboard, '_process_single_team_optimized', side_effect=change_beta_after_the_queries):
+            dashboard._refresh_team_data(teams)
+        cached = fresh_teams()
+        dashboard.force_clear_all_caches()
+        assert cached == fresh_teams()
+
     def test_deleted_teams_disappear(self, two_teams):
         fresh_teams()
         beta_id = state.active_teams.pop('beta')['team_id']
