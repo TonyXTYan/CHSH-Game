@@ -1,6 +1,8 @@
 import random
 import logging
+from collections import Counter
 from datetime import datetime
+from sqlalchemy import func
 from src.config import socketio, db
 from src.models.quiz_models import ItemEnum, PairQuestionRounds, Answers, Teams
 
@@ -31,6 +33,17 @@ def get_effective_combo_repeats(game_mode=None):
         return TARGET_COMBO_REPEATS * 2
     else:
         return TARGET_COMBO_REPEATS
+
+def count_completed_combos(team_id):
+    """Count how often a team has completed each item pair, in the form of a combo tracker.
+
+    Rounds that a disconnect cut short are left out, so their pairs are asked again.
+    """
+    completed_rounds = db.session.query(Answers.question_round_id).filter_by(team_id=team_id) \
+        .group_by(Answers.question_round_id).having(func.count() == 2)
+    rounds = db.session.query(PairQuestionRounds.player1_item, PairQuestionRounds.player2_item) \
+        .filter(PairQuestionRounds.round_id.in_(completed_rounds)).all()
+    return dict(Counter((p1_item.value, p2_item.value) for p1_item, p2_item in rounds))
 
 def start_new_round_for_pair(team_name):
     try:

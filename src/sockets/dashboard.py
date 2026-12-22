@@ -589,6 +589,20 @@ def on_set_theme_and_mode(data: Dict[str, Any]) -> None:
         logger.error(f"Error in on_set_theme_and_mode: {str(e)}", exc_info=True)
         emit('error', {'message': 'An error occurred while setting theme and mode'})  # type: ignore
 
+def _get_answer_slot(answer: Any, db_team: Any) -> Optional[int]:
+    """Which player (1 or 2) gave an answer.
+
+    The slot saved with the answer stays right after a player reconnects with a new session ID.
+    Answers saved without one are matched to the team's current session IDs.
+    """
+    if answer.player_slot in (1, 2):
+        return answer.player_slot
+    if answer.player_session_id == db_team.player1_session_id:
+        return 1
+    if answer.player_session_id == db_team.player2_session_id:
+        return 2
+    return None
+
 @selective_cache(_hash_cache)
 def compute_team_hashes(team_name: str) -> Tuple[str, str]:
     """Generate unique history hashes for team data consistency checking."""
@@ -687,15 +701,16 @@ def compute_success_metrics(team_name: str) -> Tuple[List[List[Tuple[int, int]]]
             if not p1_item or not p2_item:
                 continue
                 
-            # Get player responses using session ID matching to avoid duplicate item bug
+            # Get player responses
             p1_answer = None
             p2_answer = None
 
-            # Match answers by player session ID instead of assigned item to handle duplicate items correctly
+            # Match answers by player slot instead of assigned item to handle duplicate items correctly
             for answer in round_answers:
-                if answer.player_session_id == db_team.player1_session_id:
+                player_slot = _get_answer_slot(answer, db_team)
+                if player_slot == 1:
                     p1_answer = answer.response_value
-                elif answer.player_session_id == db_team.player2_session_id:
+                elif player_slot == 2:
                     p2_answer = answer.response_value
             
             # Skip if we don't have both answers
@@ -807,15 +822,16 @@ def compute_correlation_matrix(team_name: str) -> Tuple[List[List[Tuple[int, int
             if not p1_item or not p2_item:
                 continue
                 
-            # Get player responses using session ID matching to avoid duplicate item bug
+            # Get player responses
             p1_answer = None
             p2_answer = None
 
-            # Match answers by player session ID instead of assigned item to handle duplicate items correctly
+            # Match answers by player slot instead of assigned item to handle duplicate items correctly
             for answer in round_answers:
-                if answer.player_session_id == db_team.player1_session_id:
+                player_slot = _get_answer_slot(answer, db_team)
+                if player_slot == 1:
                     p1_answer = answer.response_value
-                elif answer.player_session_id == db_team.player2_session_id:
+                elif player_slot == 2:
                     p2_answer = answer.response_value
             
             # Track responses for same-item balance metric only when both players have same item
@@ -1238,15 +1254,16 @@ def _compute_correlation_matrix_optimized(team_id: int, team_rounds: List[Any], 
             if not p1_item or not p2_item:
                 continue
                 
-            # Get player responses using session ID matching to avoid duplicate item bug
+            # Get player responses
             p1_answer = None
             p2_answer = None
 
-            # Match answers by player session ID instead of assigned item to handle duplicate items correctly
+            # Match answers by player slot instead of assigned item to handle duplicate items correctly
             for answer in round_answers:
-                if answer.player_session_id == db_team.player1_session_id:
+                player_slot = _get_answer_slot(answer, db_team)
+                if player_slot == 1:
                     p1_answer = answer.response_value
-                elif answer.player_session_id == db_team.player2_session_id:
+                elif player_slot == 2:
                     p2_answer = answer.response_value
             
             # Track responses for same-item balance metric only when both players have same item
@@ -1352,15 +1369,16 @@ def _compute_success_metrics_optimized(team_id: int, team_rounds: List[Any], tea
             if not p1_item or not p2_item:
                 continue
                 
-            # Get player responses using session ID matching to avoid duplicate item bug
+            # Get player responses
             p1_answer = None
             p2_answer = None
 
-            # Match answers by player session ID instead of assigned item to handle duplicate items correctly
+            # Match answers by player slot instead of assigned item to handle duplicate items correctly
             for answer in round_answers:
-                if answer.player_session_id == db_team.player1_session_id:
+                player_slot = _get_answer_slot(answer, db_team)
+                if player_slot == 1:
                     p1_answer = answer.response_value
-                elif answer.player_session_id == db_team.player2_session_id:
+                elif player_slot == 2:
                     p2_answer = answer.response_value
             
             # Skip if we don't have both answers

@@ -5,7 +5,7 @@ import uuid
 import logging
 import eventlet
 import greenlet
-from sqlalchemy import text
+from sqlalchemy import inspect, text
 
 # Configure logging for main module
 logging.basicConfig(
@@ -71,6 +71,10 @@ with app.app_context():
         
         # Create tables with error handling
         db.create_all()
+        # create_all does not add new columns to a table that already exists
+        if 'player_slot' not in [column['name'] for column in inspect(db.engine).get_columns('answers')]:
+            db.session.execute(text("ALTER TABLE answers ADD COLUMN player_slot INTEGER"))
+            db.session.commit()
         logger.info("Database tables created/verified successfully")
         
         logger.info("Initializing database and cleaning up old data...")
