@@ -140,18 +140,6 @@ class TestPlayerQuestionIntegration:
                     assert round_record.player1_item in [ItemEnum.A, ItemEnum.B], f"Player1 got {round_record.player1_item}, should be A or B"
                     assert round_record.player2_item in [ItemEnum.X, ItemEnum.Y], f"Player2 got {round_record.player2_item}, should be X or Y"
 
-    # TODO: Fix this test - there's a timing/randomness issue causing intermittent failures
-    # The core fix is working (verified by other tests and debug script), but this specific
-    # integration test has an issue with the way it's set up
-    # 
-    # @patch('src.sockets.team_management.emit')
-    # @patch('src.sockets.team_management.socketio.emit')
-    # @patch('src.sockets.team_management.join_room')
-    # @patch('src.game_logic.socketio')
-    # def test_player_order_independence_in_new_mode(self, mock_game_socketio, mock_join_room, mock_socketio_emit, mock_emit):
-    #     """Test that question assignment is independent of player connection order"""
-    #     # Test implementation here
-
     @patch('src.sockets.team_management.emit')
     @patch('src.sockets.team_management.socketio.emit')
     @patch('src.sockets.team_management.join_room')

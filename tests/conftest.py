@@ -262,6 +262,12 @@ def flask_server(pytestconfig, request):
                     print(f"  {line}")
 
 @pytest.fixture(autouse=True)
+def fresh_state():
+    """Start each test without a game, so what one test leaves behind cannot change the result of another."""
+    from src.state import state
+    state.reset()
+
+@pytest.fixture(autouse=True)
 def immediate_broadcasts():
     """Send broadcasts inline, so tests see them without waiting. test_broadcast.py covers the rate limiting."""
     from src.sockets import dashboard, team_management
