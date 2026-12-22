@@ -192,10 +192,16 @@ def test_the_dashboard_shows_where_to_join(host, server):
 def test_answers_can_be_followed_and_downloaded(host, pair):
     host.locator('#toggle-answers-btn').click()
     host.locator('#start-game-btn').click()
-    for phone in pair:
-        phone.locator('#falseBtn').click()
-
     log = host.locator('#answer-log-table tbody tr')
+    pair[0].locator('#falseBtn').click()
+    expect(log).to_have_count(1)
+    # Pausing sends the dashboard an update, which must leave the log on
+    host.locator('#pause-game-btn').click()
+    expect(host.locator('#pause-game-btn')).to_have_text('Resume')
+    host.locator('#pause-game-btn').click()
+    expect(host.locator('#pause-game-btn')).to_have_text('Pause')
+    pair[1].locator('#falseBtn').click()
+
     expect(log).to_have_count(2)
     expect(log.first).to_contain_text('Pair')
     expect(log.first).to_contain_text('false')

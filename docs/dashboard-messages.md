@@ -29,7 +29,7 @@ This describes current behaviour. There is no versioned public API yet, so updat
 | `game_look_changed` | When a host picks a look | `look` |
 
 - Counts: `connected_players_count` (every connected client, dashboards included), `active_teams_count`, `ready_players_count`.
-- `game_state`: `started`, `streaming_enabled`, `mode`, `theme`, and `paused`. A pause or resume is announced to dashboards by `dashboard_update`.
+- `game_state`: `started`, `streaming_enabled`, `mode`, `theme`, and `paused`. `streaming_enabled` is always false and the page ignores it: each dashboard keeps its own answer log setting. A pause or resume is announced to dashboards by `dashboard_update`.
 - A look sets only the colors, for players and dashboards alike. `GET /api/looks` lists the `name` and `label` of each. A host picks one by emitting `change_game_look` with `{"look": name}`.
 - Player-triggered updates of the first two events are merged to at most one of each per second. The last change is always sent. Do not count messages to count events.
 

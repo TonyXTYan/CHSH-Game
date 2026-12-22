@@ -627,6 +627,7 @@ socket.on("game_reset_complete", () => {
     
     gameControlText.textContent = idleGameText;
     document.getElementById("pause-game-btn").style.display = "none";
+    updatePauseButtonState(false); // A reset ends a pause, so the next game must not start with "Resume"
     
     answerLogTableBody.innerHTML = "";
     noAnswersLogMsg.style.display = "block";
@@ -810,12 +811,6 @@ socket.on("dashboard_update", (data) => {
     
     // Update metrics using dedicated fields from backend (not dependent on teams streaming)
     updateMetrics(data.active_teams_count, data.ready_players_count, data.total_answers_count, data.connected_players_count);
-    
-    // Sync streaming state with server
-    if (data.game_state && data.game_state.streaming_enabled !== undefined) {
-        answerStreamEnabled = data.game_state.streaming_enabled;
-        updateStreamingUI();
-    }
     
     // Update button state based on game state
     const startBtn = document.getElementById("start-game-btn");
