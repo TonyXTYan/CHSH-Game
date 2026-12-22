@@ -1,0 +1,34 @@
+# Dashboard messages
+
+Socket.IO messages the host dashboard uses, for anyone building another view of the game.
+This describes current behaviour. There is no versioned public API yet, so update this file when a listed name or field changes.
+
+## Getting updates
+
+1. Connect and emit `dashboard_join`. The server replies with `dashboard_update`.
+2. For the `teams` list, emit `set_teams_streaming` with `{"enabled": true}`, then `request_teams_update`. Otherwise `teams` is empty.
+
+**Any client that emits `dashboard_join` can also start, pause and reset the game.** There is no view-only mode.
+
+## Messages to the dashboard
+
+| Event | Sent | Fields |
+|---|---|---|
+| `dashboard_update` | On join, on request, and when clients connect or the game state changes | The counts below, `total_answers_count`, `teams`, `game_state` |
+| `team_status_changed_for_dashboard` | When teams or rounds change | The counts below, `teams` |
+| `new_answer_for_dashboard` | On every answer | `timestamp`, `team_name`, `team_id`, `player_session_id`, `question_round_id`, `assigned_item`, `response_value` |
+| `game_state_changed` | On start and reset | `game_started` |
+
+- Counts: `connected_players_count` (every connected client, dashboards included), `active_teams_count`, `ready_players_count`.
+- `game_state`: `started`, `streaming_enabled`, `mode`, `theme`, and `paused`. The reply to `dashboard_join` leaves out `paused`. A pause or resume is announced to dashboards by `dashboard_update`.
+- Player-triggered updates of the first two events are merged to at most one of each per second. The last change is always sent. Do not count messages to count events.
+
+## Fields of a team
+
+- Identity and progress: `team_id`, `team_name`, `is_active`, `status`, `created_at`, `current_round_number`, `min_stats_sig` (enough rounds for an award).
+- `classic_stats` holds the correlation metrics and `new_stats` the success-rate metrics. Both use the same field names, so the meaning depends on which one you read:
+  - CHSH value: `classic_stats.cross_term_combination_statistic`
+  - Success rate: `new_stats.trace_average_statistic`
+  - Each value has a matching `..._uncertainty`, which can be null.
+- `correlation_stats`, `correlation_matrix` and `correlation_labels` follow the current game mode.
+- Internal, do not rely on: `history_hash1`, `history_hash2`, `player1_sid`, `player2_sid`.

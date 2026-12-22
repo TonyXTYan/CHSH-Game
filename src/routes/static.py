@@ -1,11 +1,35 @@
+import gzip
 import os
 import uuid
-from flask import send_from_directory, abort, jsonify
+from typing import Dict
+from flask import send_from_directory, abort, jsonify, request
 from src.config import app
 from pathlib import Path
 
 # Unique ID for server instance
 server_instance_id = str(uuid.uuid4())
+
+COMPRESSIBLE_TYPES = ('text/', 'application/javascript', 'application/json', 'image/svg+xml')
+_gzip_cache: Dict[str, bytes] = {}  # {etag: compressed file}. An etag covers a file's name, size and time.
+
+@app.after_request
+def compress_static_files(response):
+    """Compress files served by serve() and by Flask's own /static route, if the browser accepts that."""
+    if request.endpoint not in ('serve', 'static') or not (response.mimetype or '').startswith(COMPRESSIBLE_TYPES):
+        return response
+    response.vary.add('Accept-Encoding')
+    etag, _ = response.get_etag()
+    if (request.method != 'GET' or response.status_code != 200 or not etag
+            or not request.accept_encodings['gzip']):
+        return response
+
+    response.direct_passthrough = False
+    if etag not in _gzip_cache:
+        _gzip_cache[etag] = gzip.compress(response.get_data())
+    response.set_data(_gzip_cache[etag])
+    response.headers['Content-Encoding'] = 'gzip'
+    response.set_etag(etag, weak=True)  # Weak: the same content, but not the same bytes
+    return response
 
 @app.route('/', defaults={'path': ''})
 @app.route('/<path:path>')

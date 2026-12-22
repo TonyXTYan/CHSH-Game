@@ -1,6 +1,8 @@
 *__pycache__
 *.DS_Store
 *.db
+*.db-wal
+*.db-shm
 venv
 .coverage
 load_test_results/*

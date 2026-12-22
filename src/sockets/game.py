@@ -57,27 +57,32 @@ def on_submit_answer(data: Dict[str, Any]) -> None:
             emit('error', {'message': 'You have already answered this round.'})  # type: ignore
             return
 
+        # Load the round before adding the answer, so both are written in one flush
+        round_db_entry = PairQuestionRounds.query.get(round_id)
+        if not round_db_entry:
+            emit('error', {'message': 'Round not found in DB.'})  # type: ignore
+            db.session.rollback()
+            return
+        # Read what is needed later now: objects are reloaded from the database after a commit
+        p1_item = round_db_entry.player1_item.value if round_db_entry.player1_item else None
+        p2_item = round_db_entry.player2_item.value if round_db_entry.player2_item else None
+
+        answered_at = datetime.utcnow()
         new_answer_db = Answers(
             team_id=team_info['team_id'],
             player_session_id=sid,
             question_round_id=round_id,
             assigned_item=assigned_item_enum,
             response_value=response_bool,
-            timestamp=datetime.utcnow()
+            timestamp=answered_at
         )
         db.session.add(new_answer_db)
 
-        round_db_entry = PairQuestionRounds.query.get(round_id)
-        if not round_db_entry:
-            emit('error', {'message': 'Round not found in DB.'})  # type: ignore
-            db.session.rollback()
-            return
-
         team_info['answered_current_round'][sid] = True
         if player_idx == 0:
-            round_db_entry.p1_answered_at = datetime.utcnow()
+            round_db_entry.p1_answered_at = answered_at
         else:
-            round_db_entry.p2_answered_at = datetime.utcnow()
+            round_db_entry.p2_answered_at = answered_at
 
         db.session.commit()
         # Selectively invalidate caches for the affected team only
@@ -87,7 +92,7 @@ def on_submit_answer(data: Dict[str, Any]) -> None:
 
         # Emit to dashboard
         answer_for_dash = {
-            'timestamp': new_answer_db.timestamp.isoformat(),
+            'timestamp': answered_at.isoformat(),
             'team_name': team_name,
             'team_id': team_info['team_id'],
             'player_session_id': sid,
@@ -99,53 +104,42 @@ def on_submit_answer(data: Dict[str, Any]) -> None:
             socketio.emit('new_answer_for_dashboard', answer_for_dash, to=dash_sid)  # type: ignore
         
         # Only emit team update, not full dashboard refresh
-        emit_dashboard_team_update, _, _, _, _ = _import_dashboard_functions()
-        emit_dashboard_team_update()
+        from src.sockets.dashboard import request_dashboard_team_update
+        request_dashboard_team_update()
 
         if len(team_info['answered_current_round']) == 2:
-            # Get the completed round details from database
-            round_db_entry = PairQuestionRounds.query.get(round_id)
-            if round_db_entry:
-                # Get team info to map session IDs to player positions
-                db_team = Teams.query.get(team_info['team_id'])
-                if db_team and db_team.player1_session_id and db_team.player2_session_id:
-                    # Get both players' answers for this round
-                    round_answers = Answers.query.filter_by(question_round_id=round_id).all()
-                    
-                    # Organize the answer data by player position using session IDs
-                    p1_answer = None
-                    p2_answer = None
-                    p1_item = round_db_entry.player1_item.value if round_db_entry.player1_item else None
-                    p2_item = round_db_entry.player2_item.value if round_db_entry.player2_item else None
-                    
-                    for answer in round_answers:
-                        # CRITICAL: Match answers by session ID, not item value, to handle duplicate items
-                        # (e.g., when both players receive the same item like "A" or "X")
-                        if answer.player_session_id == db_team.player1_session_id:
-                            p1_answer = answer.response_value
-                        elif answer.player_session_id == db_team.player2_session_id:
-                            p2_answer = answer.response_value
-                    
-                    # Emit enhanced round_complete event with detailed results
-                    # Note: Client safely handles None values in answers via generateLastRoundMessage()
-                    socketio.emit('round_complete', {
-                        'team_name': team_name,
-                        'round_number': team_info['current_round_number'],
-                        'last_round_details': {
-                            'p1_item': p1_item,
-                            'p2_item': p2_item,
-                            'p1_answer': p1_answer,  # May be None if session ID mismatch
-                            'p2_answer': p2_answer   # May be None if session ID mismatch
-                        }
-                    }, to=team_name)  # type: ignore
-                else:
-                    # Fallback if team data is incomplete
-                    socketio.emit('round_complete', {
-                        'team_name': team_name,
-                        'round_number': team_info['current_round_number']
-                    }, to=team_name)  # type: ignore
+            # Get team info to map session IDs to player positions
+            db_team = Teams.query.get(team_info['team_id'])
+            if db_team and db_team.player1_session_id and db_team.player2_session_id:
+                # Get both players' answers for this round
+                round_answers = Answers.query.filter_by(question_round_id=round_id).all()
+                
+                # Organize the answer data by player position using session IDs
+                p1_answer = None
+                p2_answer = None
+                
+                for answer in round_answers:
+                    # CRITICAL: Match answers by session ID, not item value, to handle duplicate items
+                    # (e.g., when both players receive the same item like "A" or "X")
+                    if answer.player_session_id == db_team.player1_session_id:
+                        p1_answer = answer.response_value
+                    elif answer.player_session_id == db_team.player2_session_id:
+                        p2_answer = answer.response_value
+                
+                # Emit enhanced round_complete event with detailed results
+                # Note: Client safely handles None values in answers via generateLastRoundMessage()
+                socketio.emit('round_complete', {
+                    'team_name': team_name,
+                    'round_number': team_info['current_round_number'],
+                    'last_round_details': {
+                        'p1_item': p1_item,
+                        'p2_item': p2_item,
+                        'p1_answer': p1_answer,  # May be None if session ID mismatch
+                        'p2_answer': p2_answer   # May be None if session ID mismatch
+                    }
+                }, to=team_name)  # type: ignore
             else:
-                # Fallback to basic round_complete event
+                # Fallback if team data is incomplete
                 socketio.emit('round_complete', {
                     'team_name': team_name,
                     'round_number': team_info['current_round_number']

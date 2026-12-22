@@ -261,6 +261,21 @@ def flask_server(pytestconfig, request):
                 for line in final_output:
                     print(f"  {line}")
 
+@pytest.fixture(autouse=True)
+def immediate_broadcasts():
+    """Send broadcasts inline, so tests see them without waiting. test_broadcast.py covers the rate limiting."""
+    from src.sockets import dashboard, team_management
+    coalescers = [
+        dashboard.team_update_coalescer,
+        dashboard.full_update_coalescer,
+        team_management.teams_updated_coalescer,
+    ]
+    for coalescer in coalescers:
+        coalescer.immediate = True
+    yield
+    for coalescer in coalescers:
+        coalescer.immediate = False
+
 # Filter specific warnings
 # @pytest.fixture(autouse=True)
 # def filter_warnings():

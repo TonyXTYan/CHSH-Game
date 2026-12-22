@@ -1,4 +1,6 @@
+import gzip
 import os
+import pytest
 from src.config import app
 import src.routes.static  # ensure routes are registered
 
@@ -64,3 +66,31 @@ def test_get_server_id():
     assert resp.status_code == 200
     data = resp.get_json()
     assert 'instance_id' in data
+
+@pytest.mark.parametrize('path', ['/app.js', '/static/app.js', '/dashboard'])
+def test_static_text_is_compressed_when_accepted(path):
+    client = app.test_client()
+    plain = client.get(path)
+    packed = client.get(path, headers={'Accept-Encoding': 'gzip'})
+    assert 'Content-Encoding' not in plain.headers
+    assert packed.headers['Content-Encoding'] == 'gzip'
+    assert 'Accept-Encoding' in packed.headers['Vary']
+    assert gzip.decompress(packed.data) == plain.data
+    assert int(packed.headers['Content-Length']) == len(packed.data) < len(plain.data) / 2
+
+def test_compressed_static_file_can_be_revalidated():
+    client = app.test_client()
+    headers = {'Accept-Encoding': 'gzip'}
+    etag = client.get('/static/app.js', headers=headers).headers['ETag']
+    resp = client.get('/static/app.js', headers={**headers, 'If-None-Match': etag})
+    assert resp.status_code == 304
+    assert resp.data == b''
+
+def test_compressed_static_file_is_refreshed_when_it_changes(tmp_path, monkeypatch):
+    monkeypatch.setattr(app, 'static_folder', str(tmp_path))
+    page = tmp_path / 'page.html'
+    client = app.test_client()
+    for text in ('first', 'second version'):
+        page.write_text(text)
+        resp = client.get('/page.html', headers={'Accept-Encoding': 'gzip'})
+        assert gzip.decompress(resp.data).decode() == text
