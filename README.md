@@ -200,6 +200,13 @@ JOIN_URL=http://192.168.1.20:8080 gunicorn wsgi:app --worker-class eventlet --bi
 
 **Deploying to Fly.io:**
 
+Each push to `master` goes live by itself once its tests pass (`.github/workflows/deploy.yml`). A deploy restarts the server and ends any game in progress, so pause deploys before a live event:
+
+- **Pause:** set the repository variable `PAUSE_DEPLOYS` to `true` under [Settings > Secrets and variables > Actions > Variables](https://github.com/TonyXTYan/CHSH-Game/settings/variables/actions). Delete it, or set it to `false`, to resume. Merges made while paused go live with the next deploy.
+- **Deploy by hand:** open [Deploy to Fly.io](https://github.com/TonyXTYan/CHSH-Game/actions/workflows/deploy.yml) and choose **Run workflow**. This works while paused, and does not wait for tests.
+
+The workflow uses a Fly.io deploy token in the Actions secret `FLYIO_DEPLOY`. To deploy from your own computer instead:
+
 Prerequisites: install the [Fly CLI](https://fly.io/docs/getting-started/installing-flyctl/).
 
 Login to Fly (first time only):
@@ -207,9 +214,9 @@ Login to Fly (first time only):
 fly auth login
 ```
 
-Deploy from the repo root:
+Deploy from the repo root (`--ha=false` keeps one machine, because the game state is in its memory):
 ```bash
-fly deploy
+fly deploy --remote-only --ha=false
 ```
 
 Check deployment status:

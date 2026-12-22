@@ -1,0 +1,97 @@
+name: Deploy to Fly.io
+
+# Puts master live at https://chsh-game.fly.dev once "Python Tests" passes on it.
+# Every deploy restarts the server and ends any game in progress.
+#
+# Pause: set the repository variable PAUSE_DEPLOYS to true
+#        (Settings > Secrets and variables > Actions > Variables).
+# By hand: Actions > Deploy to Fly.io > Run workflow. This deploys the newest
+#        master straight away, even while paused, and does not wait for tests.
+
+on:
+  workflow_run:
+    workflows: [ "Python Tests" ]
+    types: [ completed ]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+env:
+  DEPLOY_SHA: ${{ github.event.workflow_run.head_sha || github.sha }}
+
+jobs:
+  # Not in the concurrency group below: there, a late run for an older commit
+  # would cancel the waiting deploy of a newer one.
+  check:
+    # The event check keeps pull requests out, including a fork's own "master".
+    if: >-
+      (github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/master') ||
+      (github.event_name == 'workflow_run' &&
+       github.event.workflow_run.event == 'push' &&
+       github.event.workflow_run.head_branch == 'master' &&
+       github.event.workflow_run.conclusion == 'success' &&
+       vars.PAUSE_DEPLOYS != 'true')
+    runs-on: ubuntu-latest
+    outputs:
+      newest: ${{ steps.compare.outputs.newest }}
+    steps:
+      - name: Check that this is still the newest commit on master
+        id: compare
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          tip=$(gh api "repos/$GITHUB_REPOSITORY/commits/master" --jq .sha)
+          if [ "$tip" = "$DEPLOY_SHA" ]; then
+            echo "newest=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "newest=false" >> "$GITHUB_OUTPUT"
+            echo "::notice::Skipped $DEPLOY_SHA: master has moved on to $tip, which deploys after its own tests."
+          fi
+
+  deploy:
+    needs: check
+    if: needs.check.outputs.newest == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    # One deploy at a time. A running deploy finishes before the next starts.
+    concurrency:
+      group: fly-deploy
+      cancel-in-progress: false
+    env:
+      SERVER_ID_URL: https://chsh-game.fly.dev/api/server/id
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ env.DEPLOY_SHA }}
+          persist-credentials: false
+
+      # Pinned to a commit because the next step gives flyctl the deploy token.
+      - uses: superfly/flyctl-actions/setup-flyctl@ed8efb33836e8b2096c7fd3ba1c8afe303ebbff1 # 1.6
+
+      - name: Note which server is live now
+        id: before
+        run: |
+          id=$(curl -fsS --max-time 30 --retry 3 "$SERVER_ID_URL" | jq -r .instance_id) || id=
+          echo "id=$id" >> "$GITHUB_OUTPUT"
+
+      # --ha=false keeps a single machine: the game state is in its memory.
+      - name: Deploy
+        env:
+          FLY_API_TOKEN: ${{ secrets.FLYIO_DEPLOY }}
+        run: flyctl deploy -a chsh-game --remote-only --ha=false
+
+      - name: Check that the new server is live
+        env:
+          BEFORE: ${{ steps.before.outputs.id }}
+        run: |
+          for _ in $(seq 24); do
+            id=$(curl -fsS --max-time 10 "$SERVER_ID_URL" | jq -r .instance_id) || id=
+            if [ -n "$id" ] && [ "$id" != "$BEFORE" ]; then
+              echo "Live: commit $DEPLOY_SHA, server $id" | tee -a "$GITHUB_STEP_SUMMARY"
+              exit 0
+            fi
+            sleep 5
+          done
+          echo "::error::The site did not come up with a new server within 2 minutes."
+          exit 1
