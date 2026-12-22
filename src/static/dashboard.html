@@ -19,9 +19,9 @@
     <div class="header-parent-container">
         <div class="metric-card qr-code-container">
             <h3>Join the game</h3>
-            <p><a href="https://chsh-game.fly.dev" target="_blank">chsh-game.fly.dev</a></p>
+            <p><a id="join-link" target="_blank"></a></p>
             <div style="display: flex; justify-content: center; align-items: center;">
-                <img src="https://genqrcode.com/embedded?style=0&inner_eye_style=0&outer_eye_style=0&logo=null&color=%23000000FF&background_color=%23E7F3FF&imageformat=svg&language=en&frame_style=0&frame_text=SCAN%20ME&frame_color=%23000000&invert_colors=false&gradient_style=0&gradient_color_start=%23FF0000&gradient_color_end=%237F007F&gradient_start_offset=5&gradient_end_offset=95&stl_type=1&logo_remove_background=null&stl_size=100&stl_qr_height=1.5&stl_base_height=2&stl_include_stands=false&stl_qr_magnet_type=3&stl_qr_magnet_count=0&type=0&text=https%3A%2F%2Fchsh-game.fly.dev&width=300&height=300&bordersize=2" alt="QR Code"/>
+                <img id="join-qr-code" alt="QR code to join the game" hidden>
             </div>
         </div>
         <div class="right-content-container">
@@ -282,6 +282,7 @@
         </div>
     </footer>
 
+    <script src="/static/join.js"></script>
     <script src="https://cdn.socket.io/4.6.0/socket.io.min.js"></script>
     <script src="/static/themes.js"></script>
     <script src="/static/dashboard.js"></script>

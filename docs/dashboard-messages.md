@@ -20,7 +20,7 @@ This describes current behaviour. There is no versioned public API yet, so updat
 | `game_state_changed` | On start and reset | `game_started` |
 
 - Counts: `connected_players_count` (every connected client, dashboards included), `active_teams_count`, `ready_players_count`.
-- `game_state`: `started`, `streaming_enabled`, `mode`, `theme`, and `paused`. The reply to `dashboard_join` leaves out `paused`. A pause or resume is announced to dashboards by `dashboard_update`.
+- `game_state`: `started`, `streaming_enabled`, `mode`, `theme`, and `paused`. A pause or resume is announced to dashboards by `dashboard_update`.
 - Player-triggered updates of the first two events are merged to at most one of each per second. The last change is always sent. Do not count messages to count events.
 
 ## Fields of a team

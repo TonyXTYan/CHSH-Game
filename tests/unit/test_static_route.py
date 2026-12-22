@@ -94,3 +94,33 @@ def test_compressed_static_file_is_refreshed_when_it_changes(tmp_path, monkeypat
         page.write_text(text)
         resp = client.get('/page.html', headers={'Accept-Encoding': 'gzip'})
         assert gzip.decompress(resp.data).decode() == text
+
+
+def test_join_info_uses_the_address_of_the_request():
+    data = app.test_client().get('/api/join', base_url='http://192.168.1.20:8080').get_json()
+    assert data['url'] == 'http://192.168.1.20:8080'
+    assert data['qr_code'].startswith('data:image/svg+xml')
+
+
+def test_join_info_uses_https_behind_a_proxy():
+    data = app.test_client().get('/api/join', base_url='http://game.example',
+                                 headers={'X-Forwarded-Proto': 'https'}).get_json()
+    assert data['url'] == 'https://game.example'
+
+
+def test_join_url_setting_wins(monkeypatch):
+    client = app.test_client()
+    expected = client.get('/api/join', base_url='https://play.example').get_json()
+    monkeypatch.setitem(app.config, 'JOIN_URL', 'https://play.example')
+    data = client.get('/api/join', base_url='http://localhost:8080').get_json()
+    assert data == expected  # The same link and the same QR code
+    monkeypatch.setitem(app.config, 'JOIN_URL', '')
+    assert client.get('/api/join', base_url='http://localhost:8080').get_json()['qr_code'] != expected['qr_code']
+
+
+def test_dashboard_names_no_fixed_host_or_qr_service():
+    html = app.test_client().get('/dashboard').get_data(as_text=True)
+    assert 'fly.dev' not in html
+    assert 'genqrcode' not in html
+    assert 'id="join-link"' in html
+    assert 'id="join-qr-code"' in html

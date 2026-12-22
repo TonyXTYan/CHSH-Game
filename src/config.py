@@ -10,10 +10,15 @@ from flask import Flask
 from flask_socketio import SocketIO
 from sqlalchemy import event
 from sqlalchemy.engine import Engine
+from werkzeug.middleware.proxy_fix import ProxyFix
 from src.models.quiz_models import db
 
 app = Flask(__name__, static_folder=os.path.join(os.path.dirname(__file__), 'static'))
 app.config['SECRET_KEY'] = os.environ.get('SECRET_KEY', 'asdf#FGSgvasgf$5$WGT')
+# The address players open, if it differs from the one the host opens the dashboard at.
+app.config['JOIN_URL'] = os.environ.get('JOIN_URL', '').strip()
+# Hosts such as Fly.io end HTTPS at their proxy. Trust its X-Forwarded-Proto, so links start with https.
+app.wsgi_app = ProxyFix(app.wsgi_app, x_for=0, x_proto=1)
 
 # Fix for SQLite URL format in render.com
 database_url = os.environ.get('DATABASE_URL')

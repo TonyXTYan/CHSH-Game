@@ -2414,6 +2414,7 @@ def on_dashboard_join(*args, **kwargs) -> None:
                 'ready_players_count': 0,
                 'game_state': {
                     'started': getattr(injected_state, 'game_started', False),
+                    'paused': getattr(injected_state, 'game_paused', False),
                     'streaming_enabled': getattr(injected_state, 'answer_stream_enabled', False),
                     'mode': getattr(injected_state, 'game_mode', 'simplified'),
                     'theme': getattr(injected_state, 'game_theme', 'food')
@@ -2468,6 +2469,7 @@ def on_dashboard_join(*args, **kwargs) -> None:
             'ready_players_count': ready_players_count,  # Always send metrics
             'game_state': {
                 'started': state.game_started,
+                'paused': state.game_paused,
                 'streaming_enabled': state.answer_stream_enabled,
                 'mode': state.game_mode,  # Include current game mode
                 'theme': state.game_theme  # Include current game theme

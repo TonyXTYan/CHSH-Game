@@ -2,6 +2,7 @@ import gzip
 import os
 import uuid
 from typing import Dict
+import segno
 from flask import send_from_directory, abort, jsonify, request
 from src.config import app
 from pathlib import Path
@@ -84,3 +85,12 @@ def serve(path):
 def get_server_id():
     """Return the unique server instance ID"""
     return jsonify({'instance_id': server_instance_id})
+
+@app.route('/api/join')
+def get_join_info():
+    """Return the address players open to join, and its QR code as an image data URI."""
+    url = app.config['JOIN_URL'] or request.host_url.rstrip('/')
+    qr_code = segno.make(url, micro=False).svg_data_uri(scale=6, border=2)
+    response = jsonify({'url': url, 'qr_code': qr_code})
+    response.headers['Cache-Control'] = 'no-store'  # The answer depends on the address used
+    return response
