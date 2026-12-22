@@ -8,29 +8,6 @@ START = '#start-game-btn'
 PAUSE = '#pause-game-btn'
 
 
-def create(phone, team):
-    phone.get_by_role('button', name='Start a team').click()
-    phone.get_by_label('Team name', exact=True).fill(team)
-    phone.get_by_role('button', name='Start team').click()
-
-
-def join(phone, team='Pair'):
-    phone.get_by_role('button', name='Join a team', exact=True).click()
-    phone.get_by_role('button', name=f'Join team: {team}').click()
-
-
-@pytest.fixture
-def pair(host, open_page):
-    """Two phones in the team 'Pair', joined by tapping through the page. The game has not started."""
-    first, second = open_page('/'), open_page('/')
-    create(first, 'Pair')
-    expect(first.locator('#nextStepTitle')).to_have_text('Get your partner to join')
-    join(second)
-    for phone in (first, second):
-        expect(phone.locator('#nextStepTitle')).to_have_text('Agree your plan')
-    return [first, second]
-
-
 def expect_step(phones, title):
     for phone in phones:
         expect(phone.locator('#nextStepTitle')).to_have_text(title)
@@ -75,7 +52,7 @@ def test_players_see_the_result_of_each_round(host, pair):
     expect(host.locator('#ready-players-count')).to_have_text('2')
 
 
-def test_a_player_who_reloads_can_rejoin_and_play_on(host, pair):
+def test_a_player_who_reloads_can_rejoin_and_play_on(host, pair, join):
     start_game(host, pair)
     play_round(pair, 1)
 
@@ -131,7 +108,7 @@ def test_a_paused_game_can_be_reset_and_started_again(host, pair):
     play_round(pair, 1)
 
 
-def test_players_who_join_during_a_pause_wait_for_the_host(host, pair, open_page):
+def test_players_who_join_during_a_pause_wait_for_the_host(host, pair, open_page, create, join):
     start_game(host, pair)
     host.locator(PAUSE).click()
     expect_step(pair, 'Paused')
@@ -249,7 +226,7 @@ def test_the_teams_table_shows_scores_and_details(host, pair):
     ('a/b', 'may only contain letters'),
     ('Pair', 'already exists'),
 ])
-def test_an_unusable_team_name_is_explained(pair, open_page, name, message):
+def test_an_unusable_team_name_is_explained(pair, open_page, create, name, message):
     phone = open_page('/')
     create(phone, name)
 

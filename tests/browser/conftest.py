@@ -37,33 +37,55 @@ def socket_io_script():
     return response.text
 
 
-@pytest.fixture
-def server(tmp_path):
-    """A new server with an empty database. Returns its address."""
-    with socket.socket() as probe:
-        probe.bind(('127.0.0.1', 0))
-        port = probe.getsockname()[1]
-    url = f'http://127.0.0.1:{port}'
-    env = {key: value for key, value in os.environ.items() if key not in ('TESTING', 'GAME_LOOK', 'JOIN_URL')}
-    env['DATABASE_URL'] = f"sqlite:///{tmp_path / 'game.db'}"
-    log_path = tmp_path / 'server.log'
-    with open(log_path, 'w') as log:
-        process = subprocess.Popen(
-            [sys.executable, '-m', 'gunicorn', 'wsgi:app', '--worker-class', 'eventlet', '--bind', f'127.0.0.1:{port}'],
-            cwd=ROOT, env=env, stdout=log, stderr=log, start_new_session=True)
-    try:
+class Server:
+    """A server with a database of its own, which can be stopped and started again at the same address."""
+
+    def __init__(self, folder):
+        with socket.socket() as probe:
+            probe.bind(('127.0.0.1', 0))
+            self.port = probe.getsockname()[1]
+        self.url = f'http://127.0.0.1:{self.port}'
+        self._log_path = folder / 'server.log'
+        self._env = {key: value for key, value in os.environ.items() if key not in ('TESTING', 'GAME_LOOK', 'JOIN_URL')}
+        self._env['DATABASE_URL'] = f"sqlite:///{folder / 'game.db'}"
+        self._process = None
+
+    def start(self):
+        with open(self._log_path, 'a') as log:
+            self._process = subprocess.Popen(
+                [sys.executable, '-m', 'gunicorn', 'wsgi:app', '--worker-class', 'eventlet',
+                 '--bind', f'127.0.0.1:{self.port}'],
+                cwd=ROOT, env=self._env, stdout=log, stderr=log, start_new_session=True)
         for _ in range(100):
             try:
-                if requests.get(f'{url}/api/server/id', timeout=5).ok:
-                    break
+                if requests.get(f'{self.url}/api/server/id', timeout=5).ok:
+                    return
             except requests.ConnectionError:
                 time.sleep(0.2)
+        pytest.fail(f'The server did not start:\n{self._log_path.read_text()}')
+
+    def stop(self, how=signal.SIGTERM):
+        if how == signal.SIGTERM:
+            self._process.terminate()
         else:
-            pytest.fail(f'The server did not start:\n{log_path.read_text()}')
-        yield url
+            os.killpg(self._process.pid, how)
+        self._process.wait(timeout=20)
+
+
+@pytest.fixture
+def running_server(tmp_path):
+    server = Server(tmp_path)
+    try:
+        server.start()
+        yield server
     finally:
-        os.killpg(process.pid, signal.SIGKILL)
-        process.wait()
+        server.stop(signal.SIGKILL)
+
+
+@pytest.fixture
+def server(running_server):
+    """The address of a new server with an empty database."""
+    return running_server.url
 
 
 @pytest.fixture
@@ -97,3 +119,34 @@ def host(open_page):
     page = open_page('/dashboard')
     page.locator('#advanced-controls-header').click()
     return page
+
+
+@pytest.fixture
+def create():
+    def _create(phone, team):
+        phone.get_by_role('button', name='Start a team').click()
+        phone.get_by_label('Team name', exact=True).fill(team)
+        phone.get_by_role('button', name='Start team').click()
+
+    return _create
+
+
+@pytest.fixture
+def join():
+    def _join(phone, team='Pair'):
+        phone.get_by_role('button', name='Join a team', exact=True).click()
+        phone.get_by_role('button', name=f'Join team: {team}').click()
+
+    return _join
+
+
+@pytest.fixture
+def pair(host, open_page, create, join):
+    """Two phones in the team 'Pair', joined by tapping through the page. The game has not started."""
+    first, second = open_page('/'), open_page('/')
+    create(first, 'Pair')
+    expect(first.locator('#nextStepTitle')).to_have_text('Get your partner to join')
+    join(second)
+    for phone in (first, second):
+        expect(phone.locator('#nextStepTitle')).to_have_text('Agree your plan')
+    return [first, second]
