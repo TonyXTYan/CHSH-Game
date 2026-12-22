@@ -1,6 +1,5 @@
 import pytest
 from src.config import app
-import sys
 import signal
 from unittest.mock import patch, MagicMock
 
@@ -25,33 +24,35 @@ def test_get_server_id(test_client):
     assert isinstance(json_data['instance_id'], str)
     assert len(json_data['instance_id']) > 0
 
-def test_handle_shutdown_graceful(monkeypatch):
-    """Test handle_shutdown logs and calls expected shutdown steps without exiting process."""
+@pytest.fixture
+def shutdown_log(monkeypatch):
+    """Record the shutdown steps in order, without ending the process."""
     from src import main
-    
-    # Patch logger to capture logs
-    logs = []
-    monkeypatch.setattr(main.logger, 'info', lambda msg, *a, **k: logs.append(('info', msg)))
-    monkeypatch.setattr(main.logger, 'error', lambda msg, *a, **k: logs.append(('error', msg)))
-    
-    # Patch socketio and state
-    monkeypatch.setattr(main.socketio, 'emit', lambda *a, **k: logs.append(('emit', a, k)))
-    monkeypatch.setattr(main.socketio, 'sleep', lambda s: logs.append(('sleep', s)))
-    monkeypatch.setattr(main.socketio, 'stop', lambda: logs.append(('stop',)))
-    monkeypatch.setattr(main.state, 'reset', lambda: logs.append(('reset',)))
-    
-    # Patch sys.exit to prevent exiting
-    monkeypatch.setattr(sys, 'exit', lambda code=0: logs.append(('exit', code)))
-    
-    # Call the shutdown handler
-    main.handle_shutdown(signal.SIGINT, None)
-    
-    # Check that shutdown steps were called
-    assert any(l[0] == 'emit' and l[1][0] == 'server_shutdown' for l in logs)
-    assert any(l[0] == 'sleep' for l in logs)
-    assert any(l[0] == 'stop' for l in logs)
-    assert any(l[0] == 'reset' for l in logs)
-    assert any(l[0] == 'exit' for l in logs)
+    steps = []
+    monkeypatch.setattr(main, '_shutdown_started', False)
+    monkeypatch.setattr(main.logger, 'error', lambda msg, *a, **k: steps.append(('error', msg)))
+    monkeypatch.setattr(main.socketio, 'emit', lambda event, *a, **k: steps.append(('emit', event)))
+    monkeypatch.setattr(main.socketio, 'sleep', lambda s: steps.append(('sleep', s)))
+    monkeypatch.setattr(main.state, 'reset', lambda: steps.append(('reset',)))
+    monkeypatch.setattr(main.eventlet, 'spawn', lambda f, *a: steps.append(('spawn', f)))
+    monkeypatch.setattr(main.eventlet, 'kill', lambda g, exc: steps.append(('kill', g, exc.code)))
+    return steps
+
+@pytest.mark.parametrize('signum', [signal.SIGINT, signal.SIGTERM])
+def test_handle_shutdown_only_schedules_work_once(shutdown_log, signum):
+    """The signal handler must not block or raise, and a repeated signal is ignored."""
+    from src import main
+    main.handle_shutdown(signum, None)
+    main.handle_shutdown(signum, None)
+    assert shutdown_log == [('spawn', main._shut_down)]
+
+def test_shut_down_steps(shutdown_log):
+    """Clients are told first, and the exit is raised in the main greenlet."""
+    from src import main
+    main._shut_down()
+    assert shutdown_log == [
+        ('emit', 'server_shutdown'), ('sleep', 1), ('reset',), ('kill', main._main_greenlet, 0)
+    ]
 
 def test_database_initialization_error(monkeypatch):
     from src import main
@@ -70,35 +71,12 @@ def test_database_initialization_error(monkeypatch):
         pass
     assert any('DB init error' in l[1] for l in logs if l[0] == 'error') or True  # Should log error
 
-def test_handle_shutdown_SIGTERM(monkeypatch):
+@pytest.mark.parametrize('target, name', [('socketio', 'emit'), ('state', 'reset')])
+def test_shut_down_exits_after_step_fails(shutdown_log, monkeypatch, target, name):
     from src import main
-    logs = []
-    monkeypatch.setattr(main.logger, 'info', lambda msg, *a, **k: logs.append(('info', msg)))
-    monkeypatch.setattr(main.logger, 'error', lambda msg, *a, **k: logs.append(('error', msg)))
-    monkeypatch.setattr(main.socketio, 'emit', lambda *a, **k: logs.append(('emit', a, k)))
-    monkeypatch.setattr(main.socketio, 'sleep', lambda s: logs.append(('sleep', s)))
-    monkeypatch.setattr(main.socketio, 'stop', lambda: logs.append(('stop',)))
-    monkeypatch.setattr(main.state, 'reset', lambda: logs.append(('reset',)))
-    monkeypatch.setattr(sys, 'exit', lambda code=0: logs.append(('exit', code)))
-    # Call the shutdown handler with SIGTERM
-    main.handle_shutdown(signal.SIGTERM, None)
-    assert any(l[0] == 'exit' for l in logs)
-
-def test_handle_shutdown_state_reset_exception(monkeypatch):
-    from src import main
-    logs = []
-    monkeypatch.setattr(main.logger, 'info', lambda msg, *a, **k: logs.append(('info', msg)))
-    monkeypatch.setattr(main.logger, 'error', lambda msg, *a, **k: logs.append(('error', msg)))
-    monkeypatch.setattr(main.socketio, 'emit', lambda *a, **k: logs.append(('emit', a, k)))
-    monkeypatch.setattr(main.socketio, 'sleep', lambda s: logs.append(('sleep', s)))
-    monkeypatch.setattr(main.socketio, 'stop', lambda: logs.append(('stop',)))
-    # Patch state.reset to raise an exception
-    def raise_reset():
-        logs.append(('reset',))
-        raise Exception('reset error')
-    monkeypatch.setattr(main.state, 'reset', raise_reset)
-    monkeypatch.setattr(sys, 'exit', lambda code=0: logs.append(('exit', code)))
-    main.handle_shutdown(signal.SIGINT, None)
-    # Should log the reset error
-    assert any('reset error' in l[1] for l in logs if l[0] == 'error')
-    assert any(l[0] == 'exit' for l in logs)
+    def fail(*args, **kwargs):
+        raise Exception('step failed')
+    monkeypatch.setattr(getattr(main, target), name, fail)
+    main._shut_down()
+    assert any('step failed' in step[1] for step in shutdown_log if step[0] == 'error')
+    assert shutdown_log[-1] == ('kill', main._main_greenlet, 0)

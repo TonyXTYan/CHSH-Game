@@ -3,6 +3,8 @@ import sys
 import signal
 import uuid
 import logging
+import eventlet
+import greenlet
 from sqlalchemy import text
 
 # Configure logging for main module
@@ -22,16 +24,31 @@ from src.state import state
 # Unique ID for server instance
 server_instance_id = str(uuid.uuid4())
 
-# Signal handler for graceful shutdown
+# This module is imported from the greenlet that runs the server's main loop
+_main_greenlet = greenlet.getcurrent()
+_shutdown_started = False
+
 def handle_shutdown(signum, frame):
+    """Signal handler that schedules the shutdown and returns immediately.
+
+    Python runs this inside whichever greenlet is active when the signal arrives, which can be
+    a socket handler halfway through a database transaction. Sleeping here would hold that
+    transaction open and block every other handler, and SystemExit would only end that greenlet
+    and leave the server running. So the work is done in a greenlet of its own.
+    """
+    global _shutdown_started
+    if _shutdown_started:
+        return
+    _shutdown_started = True
+    eventlet.spawn(_shut_down)
+
+def _shut_down():
+    """Notify clients, reset state, then exit the server from its main greenlet."""
     logger.info("Server shutting down gracefully...")
     try:
         # Notify all connected clients about the shutdown
         socketio.emit('server_shutdown')
         socketio.sleep(1)  # Allow time for clients to receive the message
-        # Close the socket connections
-        socketio.stop()
-        logger.info("Socket connections closed.")
     except Exception as e:
         logger.error(f"Error during socket shutdown: {e}")
     try:
@@ -42,7 +59,7 @@ def handle_shutdown(signum, frame):
     except Exception as e:
         logger.error(f"Error during shutdown: {e}")
     finally:
-        sys.exit(0)
+        eventlet.kill(_main_greenlet, SystemExit(0))
 
 # Initialize the database tables
 with app.app_context():
