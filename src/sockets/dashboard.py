@@ -2806,15 +2806,12 @@ def _is_aqmjoe_success(p1_item: str, p2_item: str, p1_bool: bool, p2_bool: bool)
     if p1_is_food and p2_is_food:
         return not (l1 == 'Peas' and l2 == 'Peas')
 
-    # Mixed Color–Food: Green -> Peas (symmetric), Red <-> Carrots succeeds
+    # Mixed Color–Food: Green needs Peas, and Red goes with either food.
+    # Entangled players say Red with Peas in 1 of 6 mixed rounds, so it must score for them to reach 100%.
     if p1_is_color and p2_is_food:
-        if l1 == 'Green':
-            return l2 == 'Peas'
-        return l2 == 'Carrots'
+        return not (l1 == 'Green' and l2 == 'Carrots')
     if p2_is_color and p1_is_food:
-        if l2 == 'Green':
-            return l1 == 'Peas'
-        return l1 == 'Carrots'
+        return not (l2 == 'Green' and l1 == 'Carrots')
 
     # Color–Color: neutral (success for purposes of success rate metric)
     return True

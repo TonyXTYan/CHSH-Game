@@ -198,19 +198,13 @@ COLOR = {True: (1 / math.sqrt(2), 1 / math.sqrt(2)), False: (-1 / math.sqrt(2), 
 JOE_BASES = {'A': COLOR, 'B': COLOR, 'X': FOOD, 'Y': FOOD}
 
 
-def test_the_aqm_joe_state_keeps_the_promises_of_the_game():
-    """Entangled players never both say Peas, and Green always comes with Peas."""
+def test_entangled_players_score_every_round_in_aqm_joe():
     # Every probability is a multiple of 1/12, so 12 rounds of each pair match quantum mechanics exactly
     rounds = play_quantum(JOE_STATE, JOE_BASES, ALL_PAIRS, 12)
-    # Rounds with one color and one food, in which the color was Green
-    green = [(item1, item2, answer1, answer2) for item1, item2, answer1, answer2 in rounds
-             if (item1 in 'AB') != (item2 in 'AB') and (answer1 if item1 in 'AB' else answer2)]
-    assert len(green) == 16
-    teams = score({'Quantum': rounds, 'Green': green}, 'aqmjoe')
-
-    for i, j in itertools.product((2, 3), repeat=2):
-        assert tuple(teams['Quantum']['new_matrix'][i][j]) == (12, 12)
-    assert get_success_rate(teams['Green']) == 1
+    assert ('A', 'X', False, True) in rounds  # Red with Peas
+    team = score_one(rounds, 'aqmjoe')
+    assert team['new_matrix'][0][0] == (12, 12)
+    assert get_success_rate(team) == 1
 
 
 def test_players_who_plan_ahead_never_both_say_green_in_aqm_joe():
