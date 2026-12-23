@@ -1,6 +1,6 @@
 name: Deploy to Fly.io
 
-# Puts master live at https://chsh-game.fly.dev once "Python Tests" passes on it.
+# Puts master live at https://chsh-game.fly.dev once "Python Tests" (tests and type checks) passes on it.
 # Every deploy restarts the server and ends any game in progress.
 #
 # Pause: set the repository variable PAUSE_DEPLOYS to true
