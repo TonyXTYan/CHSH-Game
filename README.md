@@ -200,7 +200,7 @@ JOIN_URL=http://192.168.1.20:8080 gunicorn wsgi:app --worker-class eventlet --bi
 
 **Deploying to Fly.io:**
 
-Each push to `master` goes live by itself once its tests pass (`.github/workflows/deploy.yml`). A deploy restarts the server and ends any game in progress, so pause deploys before a live event:
+Each push to `master` goes live by itself once its tests and type checks pass (`.github/workflows/deploy.yml`). A deploy restarts the server and ends any game in progress, so pause deploys before a live event:
 
 - **Pause:** set the repository variable `PAUSE_DEPLOYS` to `true` under [Settings > Secrets and variables > Actions > Variables](https://github.com/TonyXTYan/CHSH-Game/settings/variables/actions). Delete it, or set it to `false`, to resume. Merges made while paused go live with the next deploy.
 - **Deploy by hand:** open [Deploy to Fly.io](https://github.com/TonyXTYan/CHSH-Game/actions/workflows/deploy.yml) and choose **Run workflow**. This works while paused, and does not wait for tests.
