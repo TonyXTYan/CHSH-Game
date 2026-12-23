@@ -124,7 +124,7 @@ class LoadTestReporter:
         table.add_row("Connection Status", status)
         
         panel = Panel(table, title="[bold]Connection Results[/bold]", border_style="green")
-        self.console.print(f"\n{panel}")
+        self.console.print("", panel, sep="\n")
     
     def _print_team_results(self, metrics: Dict[str, Any]):
         """Print team management results."""
@@ -154,7 +154,7 @@ class LoadTestReporter:
         table.add_row("Team Management", status)
         
         panel = Panel(table, title="[bold]Team Management[/bold]", border_style="green")
-        self.console.print(f"\n{panel}")
+        self.console.print("", panel, sep="\n")
     
     def _print_game_results(self, metrics: Dict[str, Any]):
         """Print game performance results."""
@@ -179,7 +179,7 @@ class LoadTestReporter:
             table.add_row("Avg Response Delay", f"{response_delays['mean']:.2f}s")
         
         panel = Panel(table, title="[bold]Game Performance[/bold]", border_style="green")
-        self.console.print(f"\n{panel}")
+        self.console.print("", panel, sep="\n")
     
     def _print_error_analysis(self, metrics: Dict[str, Any]):
         """Print error analysis."""
@@ -208,7 +208,7 @@ class LoadTestReporter:
         table.add_row("Error Level", status)
         
         panel = Panel(table, title="[bold]Error Analysis[/bold]", border_style="red" if error_rate > 0.05 else "green")
-        self.console.print(f"\n{panel}")
+        self.console.print("", panel, sep="\n")
     
     def _print_system_metrics(self, metrics: Dict[str, Any]):
         """Print system resource metrics."""
@@ -230,7 +230,7 @@ class LoadTestReporter:
         table.add_row("Network Data Received", format_bytes(total_recv))
         
         panel = Panel(table, title="[bold]System Resources[/bold]", border_style="blue")
-        self.console.print(f"\n{panel}")
+        self.console.print("", panel, sep="\n")
     
     def _print_final_assessment(self, summary: Dict[str, Any]):
         """Print final test assessment."""
@@ -266,7 +266,7 @@ class LoadTestReporter:
                 table.add_row(f"• {rec}")
         
         panel = Panel(table, title="[bold]Final Assessment[/bold]", border_style="magenta")
-        self.console.print(f"\n{panel}")
+        self.console.print("", panel, sep="\n")
     
     def _generate_recommendations(self, summary: Dict[str, Any]) -> List[str]:
         """Generate performance recommendations."""
