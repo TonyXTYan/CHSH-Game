@@ -42,7 +42,7 @@ The game defaults to **AQM Joe Mode** and supports three modes:
 Three themes:
 - **Classic** A/B/X/Y question for both players.
 - **Food Ingredients Theme**: 🍞(A) Bread or 🥟(B) Dumplings for player 1, 🥬(X) Lettuce or 🍫(Y) Chocolate for player 2.
-- **AQM Joe Theme**: For food questions (A/B), both players answer either 🫛 Peas or 🥕 Carrot; for color questions (X/Y), both players answer either 🟢 Green or 🟥 Red. 
+- **AQM Joe Theme**: For color questions (A/B), both players answer either 🟢 Green or 🟥 Red; for food questions (X/Y), both players answer either 🫛 Peas or 🥕 Carrots. 
 
 ## How to play
 TODO
@@ -66,6 +66,7 @@ TODO
     - Balanced |⟨Tr⟩| = 0.5 * (balance + |⟨Tr⟩|); higher is better.
     - Best **CHSH 🏆** (non-local correlation): if one player is asked **B** and the other is asked **Y**, they should answer **differently** as much as possible; for any other question pair, they should give the same response as much as possible.
 - In **Simplified Mode** and **AQM Joe Mode**, the dashboard awards the success-rate **🏆** once a team has enough rounds. **Enough rounds** means the required question-pair coverage has been reached, not merely that many rounds have been played.
+- In **AQM Joe Mode**, a round misses if one player says Green and the other Carrots, or if both say Peas. Every other round scores. Players who share the quantum state [below](#aqm-joe-mode) score every round, and sometimes both say Green. No plan agreed in advance can do both.
 - In **AQM Joe Mode**, all 16 ordered item pairs are sampled, so after a 30-round demo a team may still not have enough rounds, or a trophy.
 </details>
 

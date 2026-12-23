@@ -231,7 +231,7 @@ const THEMES = {
                     <div>
                         <ul style="margin: 5px 0; padding-left: 20px;">
                             <li>The team with the highest success rate wins.</li>
-                            <li>One color, one food: Green goes with Peas, and Red goes with Carrots.</li>
+                            <li>One color, one food: Green needs Peas. Red goes with either food.</li>
                             <li>Both food: you must not both say Peas.</li>
                             <li>Both color: any answers count as a success.</li>
                         </ul>
@@ -280,11 +280,9 @@ class ThemeManager {
                 goal: 'The team that scores in the highest share of rounds wins.',
                 answerTip: 'Follow your plan, not your real taste.',
                 rules: [
-                    { cards: ['Green', 'Peas'], score: 'Scores' },
-                    { cards: ['Red', 'Carrots'], score: 'Scores' },
+                    { cards: ['Green', 'Carrots'], score: 'Misses' },
                     { cards: ['Peas', 'Peas'], score: 'Misses' },
-                    { pair: 'Any other two foods', score: 'Scores' },
-                    { pair: 'Two colors', score: 'Scores' }
+                    { pair: 'Any other pair', score: 'Scores' }
                 ]
             };
         }
@@ -332,9 +330,9 @@ class ThemeManager {
             if (foodCount === 2) {
                 return { success: !(p1Answer && p2Answer), why: 'Two foods score, unless both are Peas.' };
             }
-            return foodCount === 1
-                ? { success: p1Answer === p2Answer, why: 'Green goes with Peas, Red with Carrots.' }
-                : { success: true, why: 'Two colors always score.' };
+            if (foodCount === 0) return { success: true, why: 'Two colors always score.' };
+            const [isGreen, isPeas] = ['A', 'B'].includes(p1Item) ? [p1Answer, p2Answer] : [p2Answer, p1Answer];
+            return { success: !isGreen || isPeas, why: 'Green needs Peas. Red goes with either food.' };
         }
         const [, b, , y] = this.getShortItems();
         const shouldDiffer = [p1Item, p2Item].sort().join('') === 'BY';
