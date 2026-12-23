@@ -1,56 +1,9 @@
 """What a host and a room full of players rely on during an event."""
 import csv
 import re
-import threading
 
 import pytest
-import socketio
 from playwright.sync_api import expect
-
-FULL_GAME = 32  # Rounds that ask every pair of questions twice in AQM Joe and classic mode
-
-
-@pytest.fixture
-def play_full_games(server):
-    """Play a full game with simulated teams: {team name: strategy}, where a strategy maps a question to an answer."""
-    clients = []
-
-    def connect():
-        client = socketio.Client()
-        clients.append(client)
-        return client
-
-    def add_player(event, team, strategy, joined, finished):
-        client = connect()
-
-        @client.on('new_question')
-        def answer(question):
-            if question['round_number'] > FULL_GAME:
-                finished.set()
-            else:
-                client.emit('submit_answer', {
-                    'round_id': question['round_id'], 'item': question['item'], 'answer': strategy(question['item'])})
-
-        client.on('team_created', lambda data: joined.set())
-        client.on('team_joined', lambda data: joined.set())
-        client.connect(server)
-        client.emit(event, {'team_name': team})
-        assert joined.wait(10), f'{team} did not form'
-
-    def _play(host, strategies):
-        games = []
-        for team, strategy in strategies.items():
-            for event in ('create_team', 'join_team'):
-                games.append(threading.Event())
-                add_player(event, team, strategy, threading.Event(), games[-1])
-        host.locator('#start-game-btn').click()
-        for finished in games:
-            assert finished.wait(30), 'The simulated game did not finish'
-
-    yield _play
-    for client in clients:
-        client.disconnect()
-
 
 def team_row(host, team):
     return host.locator('#active-teams-table tbody tr').filter(has_text=team)
