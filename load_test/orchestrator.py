@@ -246,9 +246,12 @@ class CHSHLoadTester:
             logger.error("Failed to start game")
             return False
         
+        if self.config.enable_dashboard_simulation:
+            self.metrics.record_game_start()
+        
         # Wait for players to be ready
         await asyncio.sleep(2)
-        connected_players = len([p for p in self.players if p.state.name == 'CONNECTED'])
+        connected_players = len([p for p in self.players if p.state.name == 'IN_TEAM'])
         self.console.print(f"{connected_players} players ready for game")
         logger.info(f"{connected_players} players ready for game")
         return True

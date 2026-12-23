@@ -2,9 +2,9 @@
 # Sample configuration file for load testing
 
 # Server Configuration
-# deployment_url: "http://localhost:8080"
+deployment_url: "http://localhost:8080"
 # deployment_url: "http://192.168.1.159:8080"
-deployment_url: "https://chsh-game.fly.dev"
+# deployment_url: "https://chsh-game.fly.dev"  # The live site: a load test there disturbs any real game
 
 # Load Parameters
 num_teams: 30                    # Number of teams to create 
@@ -32,6 +32,6 @@ results_dir: "./load_test_results" # Directory to save results
 log_level: "INFO"                 # Options: DEBUG, INFO, WARNING, ERROR
 
 # Advanced Options
-enable_dashboard_simulation: false # Simulate dashboard game control
+enable_dashboard_simulation: true # Start the game from a simulated dashboard. If false, start it yourself
 simulate_disconnections: false    # Randomly simulate player disconnections
 disconnection_rate: 0.05          # Probability of random disconnection per player

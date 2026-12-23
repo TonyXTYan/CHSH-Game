@@ -65,6 +65,10 @@ class DashboardSimulator:
             # Join as dashboard client
             await self.socket.emit('dashboard_join')
             
+            # The server leaves the teams list empty until a dashboard asks for it
+            await self.socket.emit('set_teams_streaming', {'enabled': True})
+            await self.socket.emit('request_teams_update')
+            
             # Wait for dashboard_update to confirm connection
             await asyncio.sleep(2.0)
             
