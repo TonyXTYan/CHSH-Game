@@ -17,7 +17,7 @@ COPY . .
 
 # Run as a user without root rights. The code stays owned by root, so the server can't change it.
 # SQLite writes its -wal and -shm files next to the database, so the whole directory must be writable.
-RUN useradd --system --uid 10001 --no-create-home chsh \
+RUN useradd --system --uid 10001 --no-create-home --shell /usr/sbin/nologin chsh \
     && install -d -o chsh -g chsh /data
 ENV DATABASE_URL=sqlite:////data/quiz_app.db
 USER chsh

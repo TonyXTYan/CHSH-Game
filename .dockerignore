@@ -27,12 +27,14 @@ coverage.xml
 load_test/
 load_test_results/
 chsh_load_test.py
+load_test_debug.log
 
 # Development and IDE files
 .vscode/
 .idea/
 .cursor/
 .cursorignore
+.ai/
 .ai-prompts/
 .ai-generated-md/
 
