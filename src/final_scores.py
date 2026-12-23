@@ -23,6 +23,16 @@ def _has_enough_rounds(team: Dict[str, Any], mode: str) -> bool:
              for j in ((2, 3) if mode == 'simplified' else range(4))]
     return all(team['new_matrix'][i][j][1] >= get_effective_combo_repeats(mode) for i, j in pairs)
 
+def has_quantum_sign(team: Dict[str, Any], mode: str) -> bool:
+    """Whether an AQM Joe team has both answered Green, after enough rounds and without a single miss.
+
+    An agreed plan that lets both say Green is at least as likely to miss in each round, because it must also say
+    Green with Carrots or Peas with Peas. So without quantum help, a team gets n of these rounds before its first miss
+    at most 1 time in 2**n. The state in the README gets one in 1 of 12 two-color rounds, and never misses.
+    """
+    return (mode == 'aqmjoe' and team['green_green_rounds'] > 0 and _has_enough_rounds(team, mode)
+            and all(scored == total for row in team['new_matrix'] for scored, total in row))
+
 def build_final_scores(teams: List[Dict[str, Any]], mode: str) -> Dict[str, Any]:
     """Rank teams from their dashboard data. Tied teams share a place, and a team with too few rounds has none.
 
@@ -48,6 +58,8 @@ def build_final_scores(teams: List[Dict[str, Any]], mode: str) -> Dict[str, Any]
             'chsh': round(team['classic_stats']['cross_term_combination_statistic'], 6),
             'scored': scored,
             'total': total,
+            'green_green_rounds': team['green_green_rounds'],
+            'quantum_sign': team['quantum_sign'],
             'kinds': [{'kind': name, 'scored': kind[0], 'total': kind[1]} for name, kind in kinds.items() if kind[1]],
         })
 

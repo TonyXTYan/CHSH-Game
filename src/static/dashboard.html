@@ -47,6 +47,7 @@
         <ol id="podium"></ol>
         <ol id="leaderboard-rest"></ol>
         <p id="leaderboard-note"></p>
+        <p class="quantum-note"></p>
     </section>
 
     <main>
@@ -101,6 +102,7 @@
                 <tbody></tbody>
             </table>
             <p id="no-active-teams">No active teams yet.</p>
+            <p class="quantum-note"></p>
         </section>
     </main>
 
@@ -229,6 +231,13 @@
                     <p>The questions, rules and scores stay the same.</p>
                 </div>
 
+                <!-- Quantum highlight, for AQM Joe only -->
+                <div id="quantum-control" class="control-section">
+                    <h4>Quantum highlight</h4>
+                    <label><input type="checkbox" id="quantum-toggle"> Highlight teams that both said Green and never missed</label>
+                    <p>Shows on every dashboard, and on the final leaderboard. A team first needs enough rounds to win.</p>
+                </div>
+
                 <!-- Theme Control -->
                 <div class="control-section">
                     <h4>Theme</h4>
@@ -305,6 +314,7 @@
     <script src="/static/cards.js"></script>
     <script src="/static/themes.js"></script>
     <script src="/static/dashboard.js"></script>
+    <script src="/static/quantum-highlight.js"></script>
     <script src="/static/how-to-play.js"></script>
     <script src="/static/look-menu.js"></script>
     <script src="/static/standings.js"></script>

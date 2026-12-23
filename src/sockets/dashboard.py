@@ -5,7 +5,7 @@ from functools import lru_cache
 from sqlalchemy.orm import joinedload
 from src.broadcast import Coalescer
 from src.config import app, socketio, db
-from src.final_scores import build_final_scores
+from src.final_scores import build_final_scores, has_quantum_sign
 from src.looks import GAME_LOOKS
 from src.state import TeamState, state
 from src.models.quiz_models import Teams, Answers, PairQuestionRounds, ItemEnum
@@ -621,6 +621,24 @@ def on_change_game_look(data: Any) -> None:
     state.game_look = look
     logger.info(f"Game look changed to: {look}")
     socketio.emit('game_look_changed', {'look': look})
+
+@socketio.on('set_quantum_highlight')
+def on_set_quantum_highlight(data: Any) -> None:
+    """Show or hide the highlight of teams with a quantum sign, on every dashboard."""
+    sid = request.sid
+    if sid not in state.dashboard_clients:
+        emit('error', {'message': 'Unauthorized: Not a dashboard client'})
+        return
+    if _reject_view_only(sid):
+        return
+    enabled = data.get('enabled') if isinstance(data, dict) else None
+    if not isinstance(enabled, bool):
+        emit('error', {'message': 'The quantum highlight must be on or off'})
+        return
+    state.highlight_quantum = enabled
+    logger.info(f"Quantum highlight set to: {enabled}")
+    for dash_sid in list(state.dashboard_clients):
+        socketio.emit('quantum_highlight_changed', {'enabled': enabled}, to=dash_sid)
 
 @selective_cache(_hash_cache)
 def compute_team_hashes(team_name: str) -> Tuple[str, str]:
@@ -1625,6 +1643,14 @@ def _calculate_success_statistics_from_data(success_result: Tuple) -> Dict[str, 
             'same_item_balance_uncertainty': None
         }
 
+def _count_green_green_rounds(team_answers: List[Any]) -> int:
+    """How many rounds asked both players for a color (A or B) and got Green (True) from both."""
+    answers_by_round: Dict[int, List[bool]] = {}
+    for answer in team_answers:
+        is_green = answer.assigned_item in (ItemEnum.A, ItemEnum.B) and answer.response_value
+        answers_by_round.setdefault(answer.question_round_id, []).append(is_green)
+    return sum(len(greens) == 2 and all(greens) for greens in answers_by_round.values())
+
 def _process_single_team_optimized(team_id: int, team_name: str, is_active: bool, created_at: Optional[str], current_round: int, player1_sid: Optional[str], player2_sid: Optional[str], team_rounds: List[Any], team_answers: List[Any], team_obj: Any = None) -> Optional[Dict[str, Any]]:
     """
     Process all heavy computation for a single team using pre-fetched data.
@@ -1690,8 +1716,10 @@ def _process_single_team_optimized(team_id: int, team_name: str, is_active: bool
             'classic_matrix': corr_matrix_tuples,    # Classic correlation matrix for details modal
             'new_matrix': success_matrix_tuples,     # New success matrix for details modal
             'created_at': created_at,
-            'game_mode': state.game_mode  # Include current mode
+            'game_mode': state.game_mode,  # Include current mode
+            'green_green_rounds': _count_green_green_rounds(team_answers)
         }
+        team_data['quantum_sign'] = has_quantum_sign(team_data, state.game_mode)
         
         # Add status field for active teams
         if team_info and 'status' in team_info:
