@@ -37,6 +37,7 @@ def compress_static_files(response):
 @app.route('/<path:path>')
 def serve(path):
     static_folder_path = app.static_folder
+    assert static_folder_path is not None  # config.py sets it
     
     # Handle root path explicitly
     if path == "":

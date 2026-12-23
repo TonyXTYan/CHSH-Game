@@ -54,7 +54,7 @@ class DashboardSimulator:
             )
             
             # Register event handlers
-            self._register_event_handlers()
+            self._register_event_handlers(self.socket)
             
             # Connect with timeout
             await asyncio.wait_for(
@@ -82,19 +82,19 @@ class DashboardSimulator:
             logger.error(f"Dashboard connection failed: {str(e)}")
             return False
     
-    def _register_event_handlers(self):
+    def _register_event_handlers(self, socket: socketio.AsyncClient):
         """Register Socket.io event handlers for dashboard."""
         
-        @self.socket.event
+        @socket.event
         async def connect():
             logger.debug("Dashboard Socket.io connected")
         
-        @self.socket.event
+        @socket.event
         async def disconnect():
             logger.debug("Dashboard Socket.io disconnected")
             self.connected = False
         
-        @self.socket.event
+        @socket.event
         async def dashboard_update(data):
             """Handle dashboard update with game state."""
             self.connected = True
@@ -110,31 +110,31 @@ class DashboardSimulator:
             logger.debug(f"Dashboard update: {len(self.teams_data)} teams, "
                         f"game_started={self.game_started}")
         
-        @self.socket.event
+        @socket.event
         async def team_status_changed_for_dashboard(data):
             """Handle team status updates."""
             self.teams_data = data.get('teams', [])
             logger.debug(f"Team status update: {len(self.teams_data)} teams")
         
-        @self.socket.event
+        @socket.event
         async def game_started():
             """Handle game start confirmation."""
             self.game_started = True
             logger.info("Dashboard received game start confirmation")
         
-        @self.socket.event
+        @socket.event
         async def game_reset_complete():
             """Handle game reset completion."""
             self.game_started = False
             logger.info("Dashboard received game reset confirmation")
         
-        @self.socket.event
+        @socket.event
         async def new_answer_for_dashboard(data):
             """Handle real-time answer updates."""
             # Just log for monitoring, don't need to store
             logger.debug(f"Dashboard received answer from team {data.get('team_name')}")
         
-        @self.socket.event
+        @socket.event
         async def error(data):
             """Handle error events."""
             error_msg = data.get('message', 'Unknown error')
@@ -156,6 +156,7 @@ class DashboardSimulator:
             
         logger.info(f"Waiting for {expected_teams} teams to be ready...")
         
+        full_teams = []
         start_time = time.time()
         while time.time() - start_time < timeout:
             if self.should_shutdown:

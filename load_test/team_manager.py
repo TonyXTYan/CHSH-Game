@@ -294,8 +294,7 @@ class TeamManager:
                 await asyncio.sleep(0.5)
                 
                 # Joiner joins the team
-                success = await team.joiner.join_team(team.name)
-                if not success:
+                if team.joiner is None or not await team.joiner.join_team(team.name):
                     logger.warning(f"Team {team.name} join failed")
                     continue
                 

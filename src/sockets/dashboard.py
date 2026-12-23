@@ -1,18 +1,18 @@
 from flask import jsonify, Response
 import math
 from uncertainties import ufloat, UFloat
-import uncertainties.umath as um  # for ufloat‑compatible fabs
 from functools import lru_cache
 from sqlalchemy.orm import joinedload
 from src.broadcast import Coalescer
 from src.config import app, socketio, db
 from src.final_scores import build_final_scores
 from src.looks import GAME_LOOKS
-from src.state import state
+from src.state import TeamState, state
 from src.models.quiz_models import Teams, Answers, PairQuestionRounds, ItemEnum
 from src.game_logic import QUESTION_ITEMS, TARGET_COMBO_REPEATS, get_effective_combo_repeats
 from flask_socketio import emit
 from src.game_logic import start_new_round_for_pair
+from src.sockets.socket_request import request
 from time import time
 import hashlib
 import csv
@@ -35,7 +35,6 @@ from typing import (
     cast,
 )
 from typing_extensions import ParamSpec
-from flask import request
 from contextlib import contextmanager
 import weakref
 
@@ -64,7 +63,7 @@ MIN_STD_DEV = 1e-10  # Minimum standard deviation to avoid zero uncertainty warn
 _dashboard_lock = threading.RLock()
 
 # Global throttling state for get_all_teams function
-_last_refresh_time = 0
+_last_refresh_time: float = 0
 _cached_teams_result: Optional[List[Dict[str, Any]]] = None
 _cached_teams_is_stale = False  # NEW: Track if cached data is stale but still usable
 
@@ -73,8 +72,8 @@ _team_data_cache: Dict[int, Tuple[Tuple[Any, ...], Dict[str, Any]]] = {}  # {tea
 _team_versions: Dict[str, int] = {}  # {team_name: number of invalidations}
 
 # Global throttling state for dashboard update functions with differentiated timing
-_last_team_update_time = 0
-_last_full_update_time = 0
+_last_team_update_time: float = 0
+_last_full_update_time: float = 0
 
 
 class TeamMetricsCache(TypedDict):
@@ -230,10 +229,11 @@ _team_process_cache = SelectiveCache()
 
 P = ParamSpec("P")
 R = TypeVar("R")
+R_co = TypeVar("R_co", covariant=True)
 
 
-class SelectiveCachedCallable(Protocol[P, R]):
-    def __call__(self, *args: P.args, **kwargs: P.kwargs) -> R: ...
+class SelectiveCachedCallable(Protocol[P, R_co]):
+    def __call__(self, *args: P.args, **kwargs: P.kwargs) -> R_co: ...
     def cache_clear(self) -> None: ...
     def cache_invalidate_team(self, team_name: str) -> int: ...
     def cache_info(self) -> str: ...
@@ -392,17 +392,17 @@ def _reject_view_only(sid: str) -> bool:
     if sid not in state.view_only_dashboards:
         return False
     logger.warning(f"Rejected a control event from view-only dashboard {sid}")
-    emit('error', {'message': 'Unauthorized: This dashboard is view-only'}, to=sid)  # type: ignore
+    emit('error', {'message': 'Unauthorized: This dashboard is view-only'}, to=sid)
     return True
 
 @socketio.on('keep_alive')
 def on_keep_alive() -> None:
     """Handle dashboard client keep-alive ping to maintain connection tracking."""
     try:
-        sid = request.sid  # type: ignore
+        sid = request.sid
         if sid in state.dashboard_clients:
             _atomic_client_update(sid, activity_time=time())
-            emit('keep_alive_ack', to=sid)  # type: ignore
+            emit('keep_alive_ack', to=sid)
     except Exception as e:
         logger.error(f"Error in on_keep_alive: {str(e)}", exc_info=True)
 
@@ -410,7 +410,7 @@ def on_keep_alive() -> None:
 def on_set_teams_streaming(data: Dict[str, Any]) -> None:
     """Handle dashboard client preference for teams data streaming on/off."""
     try:
-        sid = request.sid  # type: ignore
+        sid = request.sid
         if sid in state.dashboard_clients:
             enabled = data.get('enabled', False)
             _atomic_client_update(sid, streaming_enabled=enabled)
@@ -422,7 +422,7 @@ def on_set_teams_streaming(data: Dict[str, Any]) -> None:
 def on_request_teams_update() -> None:
     """Handle explicit request for teams data from streaming-enabled clients."""
     try:
-        sid = request.sid  # type: ignore
+        sid = request.sid
         if sid in state.dashboard_clients and dashboard_teams_streaming.get(sid, False):
             # Send current teams data to this specific client
             emit_dashboard_full_update(client_sid=sid)
@@ -434,9 +434,9 @@ def on_request_teams_update() -> None:
 def on_toggle_game_mode() -> None:
     """Toggle between 'classic' and 'simplified' game modes with cache invalidation."""
     try:
-        sid = request.sid  # type: ignore
+        sid = request.sid
         if sid not in state.dashboard_clients:
-            emit('error', {'message': 'Unauthorized: Not a dashboard client'})  # type: ignore
+            emit('error', {'message': 'Unauthorized: Not a dashboard client'})
             return
         if _reject_view_only(sid):
             return
@@ -466,21 +466,21 @@ def on_toggle_game_mode() -> None:
         
     except Exception as e:
         logger.error(f"Error in on_toggle_game_mode: {str(e)}", exc_info=True)
-        emit('error', {'message': 'An error occurred while toggling game mode'})  # type: ignore
+        emit('error', {'message': 'An error occurred while toggling game mode'})
 
 @socketio.on('change_game_theme')
 def on_change_game_theme(*args, **kwargs) -> None:
     """Change the game theme and broadcast to all clients. Supports DI for tests."""
+    injected_call = False
+    mock_socket = None
     try:
         # Dependency-injected path for unit tests: (mock_socket, data, mock_state, mock_request)
-        injected_call = False
         if len(args) >= 3 and hasattr(args[0], 'emit'):
             injected_call = True
             mock_socket = args[0]
             data = args[1] or {}
             injected_state = args[2]
         else:
-            mock_socket = socketio
             data = args[0] if args else kwargs.get('data', {})
             injected_state = state
 
@@ -488,28 +488,28 @@ def on_change_game_theme(*args, **kwargs) -> None:
         if not data or not isinstance(data, dict):
             if injected_call:
                 return
-            emit('error', {'message': 'Invalid theme specified'})  # type: ignore
+            emit('error', {'message': 'Invalid theme specified'})
             return
         new_theme = data.get('theme')
         if not new_theme or not isinstance(new_theme, str):
             if injected_call:
                 return
-            emit('error', {'message': 'Invalid theme specified'})  # type: ignore
+            emit('error', {'message': 'Invalid theme specified'})
             return
 
         supported_themes = ['classic', 'food', 'aqmjoe']
         if new_theme not in supported_themes:
             if injected_call:
                 return
-            emit('error', {'message': f'Unsupported theme "{new_theme}". Supported themes: {", ".join(supported_themes)}'})  # type: ignore
+            emit('error', {'message': f'Unsupported theme "{new_theme}". Supported themes: {", ".join(supported_themes)}'})
             return
 
         # Apply linking rules only for real socket path; tests expect mode preserved unless explicitly checking linking
         mode_changed = False
         if not injected_call:
-            sid = request.sid  # type: ignore
+            sid = request.sid
             if sid not in state.dashboard_clients:
-                emit('error', {'message': 'Unauthorized: Not a dashboard client'})  # type: ignore
+                emit('error', {'message': 'Unauthorized: Not a dashboard client'})
                 return
             if _reject_view_only(sid):
                 return
@@ -530,7 +530,7 @@ def on_change_game_theme(*args, **kwargs) -> None:
             force_clear_all_caches()
 
         # Emit
-        if injected_call:
+        if mock_socket is not None:
             mock_socket.emit('game_theme_changed', {'theme': new_theme}, room='dashboard_clients')
         else:
             socketio.emit('game_theme_changed', {'theme': new_theme})
@@ -541,15 +541,15 @@ def on_change_game_theme(*args, **kwargs) -> None:
     except Exception as e:
         logger.error(f"Error in on_change_game_theme: {str(e)}", exc_info=True)
         if not injected_call:
-            emit('error', {'message': 'An error occurred while changing game theme'})  # type: ignore
+            emit('error', {'message': 'An error occurred while changing game theme'})
 
 @socketio.on('set_theme_and_mode')
 def on_set_theme_and_mode(data: Dict[str, Any]) -> None:
     """Atomically set theme and mode with AQM Joe linking rules, then broadcast a single sync."""
     try:
-        sid = request.sid  # type: ignore
+        sid = request.sid
         if sid not in state.dashboard_clients:
-            emit('error', {'message': 'Unauthorized: Not a dashboard client'})  # type: ignore
+            emit('error', {'message': 'Unauthorized: Not a dashboard client'})
             return
         if _reject_view_only(sid):
             return
@@ -557,7 +557,7 @@ def on_set_theme_and_mode(data: Dict[str, Any]) -> None:
         requested_theme = data.get('theme')
         requested_mode = data.get('mode')
         if not isinstance(requested_theme, str) or not isinstance(requested_mode, str):
-            emit('error', {'message': 'Invalid theme or mode specified'})  # type: ignore
+            emit('error', {'message': 'Invalid theme or mode specified'})
             return
 
         # Normalize mode alias
@@ -566,7 +566,7 @@ def on_set_theme_and_mode(data: Dict[str, Any]) -> None:
         supported_themes = ['classic', 'food', 'aqmjoe']
         supported_modes = ['classic', 'simplified', 'aqmjoe']
         if requested_theme not in supported_themes or mode_norm not in supported_modes:
-            emit('error', {'message': 'Unsupported theme or mode'})  # type: ignore
+            emit('error', {'message': 'Unsupported theme or mode'})
             return
 
         # Apply linking rules (IFF: theme=='aqmjoe' iff mode=='aqmjoe')
@@ -603,12 +603,12 @@ def on_set_theme_and_mode(data: Dict[str, Any]) -> None:
 
     except Exception as e:
         logger.error(f"Error in on_set_theme_and_mode: {str(e)}", exc_info=True)
-        emit('error', {'message': 'An error occurred while setting theme and mode'})  # type: ignore
+        emit('error', {'message': 'An error occurred while setting theme and mode'})
 
 @socketio.on('change_game_look')
 def on_change_game_look(data: Any) -> None:
     """Change the colors of every page. The questions, rules and scores stay the same."""
-    sid = request.sid  # type: ignore
+    sid = request.sid
     if sid not in state.dashboard_clients:
         emit('error', {'message': 'Unauthorized: Not a dashboard client'})
         return
@@ -907,57 +907,6 @@ def compute_correlation_matrix(team_name: str) -> Tuple[List[List[Tuple[int, int
         return ([[ (0,0) for _ in range(4) ] for _ in range(4)],
                 ['A', 'B', 'X', 'Y'], 0.0, {}, {}, {}, {})
 
-def compute_correlation_stats(team_name: str) -> Tuple[float, float, float]: # NOT USED
-    try:
-        # Get the correlation matrix and new metrics  
-        result = compute_correlation_matrix(team_name)  # type: ignore
-        corr_matrix, item_values = result[0], result[1]
-        same_item_balance_avg = result[2]
-        
-        # Validate matrix dimensions and contents
-        if not all(isinstance(row, list) and len(row) == 4 for row in corr_matrix) or len(corr_matrix) != 4:
-            logger.error(f"Invalid correlation matrix dimensions for team_name {team_name}")
-            return 0.0, 0.0, 0.0
-            
-        # Validate expected item values
-        expected_items = ['A', 'B', 'X', 'Y']
-        if not all(item in item_values for item in expected_items):
-            logger.error(f"Missing expected items in correlation matrix for team_name {team_name}")
-            return 0.0, 0.0, 0.0
-            
-        # Calculate first statistic: Trace(corr_matrix) / 4
-        try:
-            trace_sum = sum(corr_matrix[i][i] for i in range(4))
-            trace_average_statistic = trace_sum / 4
-        except (TypeError, IndexError) as e:
-            logger.error(f"Error calculating trace statistic: {e}")
-            trace_average_statistic = 0.0
-        
-        # Calculate second statistic using CHSH game formula
-        # corrAX + corrAY + corrBX - corrBY + corrXA + corrXB + corrYA - corrYB
-        # Get indices for A, B, X, Y from item_values
-        try:
-            A_idx = item_values.index('A')
-            B_idx = item_values.index('B')
-            X_idx = item_values.index('X')
-            Y_idx = item_values.index('Y')
-            
-            chsh_value_statistic = (
-                corr_matrix[A_idx][X_idx] + corr_matrix[A_idx][Y_idx] + 
-                corr_matrix[B_idx][X_idx] - corr_matrix[B_idx][Y_idx] +
-                corr_matrix[X_idx][A_idx] + corr_matrix[X_idx][B_idx] + 
-                corr_matrix[Y_idx][A_idx] - corr_matrix[Y_idx][B_idx]
-            )/2
-        except (ValueError, IndexError, TypeError) as e:
-            logger.error(f"Error calculating CHSH statistic: {e}")
-            chsh_value_statistic = 0.0
-        
-        return trace_average_statistic, chsh_value_statistic, same_item_balance_avg
-    except Exception as e:
-        logger.error(f"Error computing correlation statistics: {str(e)}", exc_info=True)
-        return 0.0, 0.0, 0.0
-
-
 @selective_cache(_classic_stats_cache)
 def _calculate_team_statistics(team_name: str) -> Dict[str, Optional[float]]:
     """Calculate ufloat statistics from correlation matrix for the given team."""
@@ -1068,7 +1017,7 @@ def _calculate_team_statistics(team_name: str) -> Dict[str, Optional[float]]:
                 same_item_balance_ufloats.append(balance_ufloat)
 
         if same_item_balance_ufloats:
-            avg_same_item_balance_ufloat = sum(same_item_balance_ufloats) / len(same_item_balance_ufloats)
+            avg_same_item_balance_ufloat = sum(same_item_balance_ufloats[1:], same_item_balance_ufloats[0]) / len(same_item_balance_ufloats)
         else:
             avg_same_item_balance_ufloat = ufloat(0, float("inf"))
         
@@ -1551,7 +1500,7 @@ def _calculate_team_statistics_from_data(correlation_result: Tuple) -> Dict[str,
                 same_item_balance_ufloats.append(balance_ufloat)
 
         if same_item_balance_ufloats:
-            avg_same_item_balance_ufloat = sum(same_item_balance_ufloats) / len(same_item_balance_ufloats)
+            avg_same_item_balance_ufloat = sum(same_item_balance_ufloats[1:], same_item_balance_ufloats[0]) / len(same_item_balance_ufloats)
         else:
             avg_same_item_balance_ufloat = ufloat(0, float("inf"))
         
@@ -1780,12 +1729,12 @@ def _process_single_team(team_id: int, team_name: str, is_active: bool, created_
         
         # ALWAYS compute both classic and new statistics for details modal
         # Get correlation matrix and success metrics data (cached by team name)
-        correlation_result = compute_correlation_matrix(team_name)  # type: ignore
+        correlation_result = compute_correlation_matrix(team_name)
         (corr_matrix_tuples, item_values,
          same_item_balance_avg, same_item_balance, same_item_responses,
          correlation_sums, pair_counts) = correlation_result
         
-        success_result = compute_success_metrics(team_name)  # type: ignore
+        success_result = compute_success_metrics(team_name)
         (success_matrix_tuples, success_item_values, overall_success_rate, normalized_cumulative_score, 
          success_counts, success_pair_counts, player_responses) = success_result
         
@@ -1841,7 +1790,7 @@ def _process_single_team(team_id: int, team_name: str, is_active: bool, created_
 
 def _team_data_key(team: Any) -> Tuple[Any, ...]:
     """Everything a team's dashboard data depends on. A changed key means it must be recomputed."""
-    team_info = state.active_teams.get(team.team_name) or {}
+    team_info: Union[TeamState, Dict[str, Any]] = state.active_teams.get(team.team_name) or {}
     return (
         _team_versions.get(team.team_name, 0),
         team.team_name,
@@ -2156,6 +2105,11 @@ def emit_dashboard_team_update() -> None:
         
         # Check client streaming preferences, throttling, and computation state under minimal lock
         current_time = time()
+        use_cached_data = False
+        need_lightweight_fallback = False
+        cached_teams: List[Dict[str, Any]] = []
+        cached_active_count = 0
+        cached_ready_count = 0
         with _safe_dashboard_operation():
             streaming_clients = [sid for sid in state.dashboard_clients if dashboard_teams_streaming.get(sid, False)]
             non_streaming_clients = [sid for sid in state.dashboard_clients if not dashboard_teams_streaming.get(sid, False)]
@@ -2163,10 +2117,8 @@ def emit_dashboard_team_update() -> None:
             time_since_last_update = current_time - _last_team_update_time
             
             # Check if we can use cached data (even if stale, as long as within throttling window)
-            use_cached_data = (time_since_last_update < REFRESH_DELAY_QUICK and 
-                             _cached_team_metrics is not None)
-            
-            if use_cached_data:
+            if _cached_team_metrics is not None and time_since_last_update < REFRESH_DELAY_QUICK:
+                use_cached_data = True
                 cached_teams = _cached_team_metrics.get('cached_teams', [])
                 cached_active_count = _cached_team_metrics.get('active_teams_count', 0)
                 cached_ready_count = _cached_team_metrics.get('ready_players_count', 0)
@@ -2180,23 +2132,22 @@ def emit_dashboard_team_update() -> None:
                     use_cached_data = True
                 else:
                     # No cache available, will need to compute lightweight metrics outside lock
-                    use_cached_data = False
                     need_lightweight_fallback = True
             
             # Mark computation starting if needed  
-            elif not use_cached_data and not locals().get('need_lightweight_fallback', False):
+            else:
                 _team_update_computation_in_progress = True
         
         # === EXPENSIVE OPERATIONS OUTSIDE LOCK ===
         
         # Handle lightweight fallback first (computation in progress but no cache)
-        if locals().get('need_lightweight_fallback', False):
+        if need_lightweight_fallback:
             # Lightweight metrics computation outside lock
             serialized_teams = []
-            active_teams = [team_info for team_info in state.active_teams.values() 
+            team_infos = [team_info for team_info in state.active_teams.values() 
                           if team_info.get('status') in ['active', 'waiting_pair']]
-            active_teams_count = len(active_teams)
-            ready_players_count = sum(len(team_info.get('players', [])) for team_info in active_teams)
+            active_teams_count = len(team_infos)
+            ready_players_count = sum(len(team_info.get('players', [])) for team_info in team_infos)
         elif not use_cached_data:
             # Compute fresh data outside lock
             if streaming_clients:
@@ -2211,10 +2162,10 @@ def emit_dashboard_team_update() -> None:
             else:
                 # Lightweight metrics only
                 serialized_teams = []
-                active_teams = [team_info for team_info in state.active_teams.values() 
+                team_infos = [team_info for team_info in state.active_teams.values() 
                               if team_info.get('status') in ['active', 'waiting_pair']]
-                active_teams_count = len(active_teams)
-                ready_players_count = sum(len(team_info.get('players', [])) for team_info in active_teams)
+                active_teams_count = len(team_infos)
+                ready_players_count = sum(len(team_info.get('players', [])) for team_info in team_infos)
             
             # Update cache under lock
             with _safe_dashboard_operation():
@@ -2245,7 +2196,7 @@ def emit_dashboard_team_update() -> None:
             }
             
             for sid in streaming_clients:
-                socketio.emit('team_status_changed_for_dashboard', streaming_update_data, to=sid)  # type: ignore
+                socketio.emit('team_status_changed_for_dashboard', streaming_update_data, to=sid)
         
         # Send metrics-only updates to non-streaming clients
         if non_streaming_clients:
@@ -2257,7 +2208,7 @@ def emit_dashboard_team_update() -> None:
             }
             
             for sid in non_streaming_clients:
-                socketio.emit('team_status_changed_for_dashboard', metrics_update_data, to=sid)  # type: ignore
+                socketio.emit('team_status_changed_for_dashboard', metrics_update_data, to=sid)
                 
     except Exception as e:
         logger.error(f"Error in emit_dashboard_team_update: {str(e)}", exc_info=True)
@@ -2287,6 +2238,12 @@ def emit_dashboard_full_update(client_sid: Optional[str] = None, exclude_sid: Op
         
         # Determine client needs, check throttling, and computation state under minimal lock
         current_time = time()
+        use_cached_data = False
+        need_minimal_fallback = False
+        cached_teams: List[Dict[str, Any]] = []
+        cached_total_answers = 0
+        cached_active_count = 0
+        cached_ready_count = 0
         with _safe_dashboard_operation():
             if client_sid:
                 clients_needing_teams = [client_sid] if dashboard_teams_streaming.get(client_sid, False) else []
@@ -2297,10 +2254,8 @@ def emit_dashboard_full_update(client_sid: Optional[str] = None, exclude_sid: Op
             time_since_last_update = current_time - _last_full_update_time
             
             # Check if we can use cached data (even if stale, as long as within throttling window)
-            use_cached_data = (time_since_last_update < REFRESH_DELAY_FULL and 
-                             _cached_full_metrics is not None)
-            
-            if use_cached_data:
+            if _cached_full_metrics is not None and time_since_last_update < REFRESH_DELAY_FULL:
+                use_cached_data = True
                 cached_teams = _cached_full_metrics.get('cached_teams', [])
                 cached_total_answers = _cached_full_metrics.get('total_answers', 0)
                 cached_active_count = _cached_full_metrics.get('active_teams_count', 0)
@@ -2316,24 +2271,23 @@ def emit_dashboard_full_update(client_sid: Optional[str] = None, exclude_sid: Op
                     use_cached_data = True
                 else:
                     # No cache available, will need to compute minimal data outside lock
-                    use_cached_data = False
                     need_minimal_fallback = True
             
             # Mark computation starting if needed
-            elif not use_cached_data and not locals().get('need_minimal_fallback', False):
+            else:
                 _full_update_computation_in_progress = True
         
         # === EXPENSIVE OPERATIONS OUTSIDE LOCK ===
         
         # Handle minimal fallback first (computation in progress but no cache)
-        if locals().get('need_minimal_fallback', False):
+        if need_minimal_fallback:
             # Minimal data computation outside lock
             all_teams_for_metrics = []
             total_answers = 0  # No database query in fallback mode
-            active_teams = [team_info for team_info in state.active_teams.values() 
+            team_infos = [team_info for team_info in state.active_teams.values() 
                           if team_info.get('status') in ['active', 'waiting_pair']]
-            active_teams_count = len(active_teams)
-            ready_players_count = sum(len(team_info.get('players', [])) for team_info in active_teams)
+            active_teams_count = len(team_infos)
+            ready_players_count = sum(len(team_info.get('players', [])) for team_info in team_infos)
         elif not use_cached_data:
             # Database query (thread-safe, doesn't need lock)
             with app.app_context():
@@ -2352,10 +2306,10 @@ def emit_dashboard_full_update(client_sid: Optional[str] = None, exclude_sid: Op
             else:
                 # Lightweight metrics only
                 all_teams_for_metrics = []
-                active_teams = [team_info for team_info in state.active_teams.values() 
+                team_infos = [team_info for team_info in state.active_teams.values() 
                               if team_info.get('status') in ['active', 'waiting_pair']]
-                active_teams_count = len(active_teams)
-                ready_players_count = sum(len(team_info.get('players', [])) for team_info in active_teams)
+                active_teams_count = len(team_infos)
+                ready_players_count = sum(len(team_info.get('players', [])) for team_info in team_infos)
             
             # Update cache under lock
             with _safe_dashboard_operation():
@@ -2400,7 +2354,7 @@ def emit_dashboard_full_update(client_sid: Optional[str] = None, exclude_sid: Op
                 update_data['teams'] = all_teams_for_metrics
             else:
                 update_data['teams'] = []
-            socketio.emit('dashboard_update', update_data, to=client_sid)  # type: ignore
+            socketio.emit('dashboard_update', update_data, to=client_sid)
         else:
             # For all clients, send appropriate data based on their preferences
             for dash_sid in state.dashboard_clients:
@@ -2413,7 +2367,7 @@ def emit_dashboard_full_update(client_sid: Optional[str] = None, exclude_sid: Op
                     update_data['teams'] = all_teams_for_metrics
                 else:
                     update_data['teams'] = []
-                socketio.emit('dashboard_update', update_data, to=dash_sid)  # type: ignore
+                socketio.emit('dashboard_update', update_data, to=dash_sid)
     except Exception as e:
         logger.error(f"Error in emit_dashboard_full_update: {str(e)}", exc_info=True)
         # Ensure computation flag is cleared even on exception
@@ -2476,7 +2430,7 @@ def on_dashboard_join(*args, **kwargs) -> None:
             return
 
         # === Socket.IO handler path ===
-        sid = request.sid  # type: ignore
+        sid = request.sid
         
         # View-only lasts until the client disconnects: joining again without the flag does not lift it.
         options = args[0] if args else None
@@ -2513,10 +2467,10 @@ def on_dashboard_join(*args, **kwargs) -> None:
         else:
             # Calculate lightweight metrics from state without expensive team processing
             all_teams_for_metrics = []
-            active_teams = [team_info for team_info in state.active_teams.values() 
+            team_infos = [team_info for team_info in state.active_teams.values() 
                           if team_info.get('status') in ['active', 'waiting_pair']]
-            active_teams_count = len(active_teams)
-            ready_players_count = sum(len(team_info.get('players', [])) for team_info in active_teams)
+            active_teams_count = len(team_infos)
+            ready_players_count = sum(len(team_info.get('players', [])) for team_info in team_infos)
         
         update_data = {
             'teams': all_teams_for_metrics if dashboard_teams_streaming.get(sid, False) else [],  # Respect client's streaming preference
@@ -2539,32 +2493,32 @@ def on_dashboard_join(*args, **kwargs) -> None:
             callback(update_data)
         else:
             # Send update to the joining client only once
-            socketio.emit('dashboard_update', update_data, to=sid)  # type: ignore
+            socketio.emit('dashboard_update', update_data, to=sid)
     except Exception as e:
         logger.error(f"Error in on_dashboard_join: {str(e)}", exc_info=True)
-        emit('error', {'message': 'An error occurred while joining the dashboard'})  # type: ignore
+        emit('error', {'message': 'An error occurred while joining the dashboard'})
 
 @socketio.on('start_game')
 def on_start_game(data: Optional[Dict[str, Any]] = None) -> None:
     try:
-        if _reject_view_only(request.sid):  # type: ignore
+        if _reject_view_only(request.sid):
             return
-        if request.sid in state.dashboard_clients:  # type: ignore
+        if request.sid in state.dashboard_clients:
             if state.game_ended:
-                emit('error', {'message': 'The game has ended. Carry on playing or start a new game.'})  # type: ignore
+                emit('error', {'message': 'The game has ended. Carry on playing or start a new game.'})
                 return
             state.game_started = True
             # Notify teams and dashboard that game has started
             for team_name, team_info in state.active_teams.items():
                 if len(team_info['players']) == 2:  # Only notify paired teams
-                    socketio.emit('game_start', {'game_started': True}, to=team_name)  # type: ignore
+                    socketio.emit('game_start', {'game_started': True}, to=team_name)
             
             # Notify dashboard
             for dashboard_sid in state.dashboard_clients:
-                socketio.emit('game_started', to=dashboard_sid)  # type: ignore
+                socketio.emit('game_started', to=dashboard_sid)
                 
             # Notify all clients about game state change
-            socketio.emit('game_state_changed', {'game_started': True})  # type: ignore
+            socketio.emit('game_state_changed', {'game_started': True})
                 
             # Start first round for all paired teams
             paired_teams = [(team_name, team_info, team_info['current_round_number'])
@@ -2581,45 +2535,45 @@ def on_start_game(data: Optional[Dict[str, Any]] = None) -> None:
                     start_new_round_for_pair(team_name)
     except Exception as e:
         logger.error(f"Error in on_start_game: {str(e)}", exc_info=True)
-        emit('error', {'message': 'An error occurred while starting the game'})  # type: ignore
+        emit('error', {'message': 'An error occurred while starting the game'})
 
 @socketio.on('pause_game')
 def on_pause_game() -> None:
     try:
-        if request.sid not in state.dashboard_clients:  # type: ignore
-            emit('error', {'message': 'Unauthorized: Not a dashboard client'})  # type: ignore
+        if request.sid not in state.dashboard_clients:
+            emit('error', {'message': 'Unauthorized: Not a dashboard client'})
             return
-        if _reject_view_only(request.sid):  # type: ignore
+        if _reject_view_only(request.sid):
             return
 
         state.game_paused = not state.game_paused  # Toggle pause state
         pause_status = "paused" if state.game_paused else "resumed"
-        logger.info(f"Game {pause_status} by {request.sid}")  # type: ignore
+        logger.info(f"Game {pause_status} by {request.sid}")
 
         # Notify all clients about pause state change
         for team_name in state.active_teams.keys():
             socketio.emit('game_state_update', {
                 'paused': state.game_paused
-            }, to=team_name)  # type: ignore
+            }, to=team_name)
 
         # Update dashboard state
         emit_dashboard_full_update()
 
     except Exception as e:
         logger.error(f"Error in on_pause_game: {str(e)}", exc_info=True)
-        emit('error', {'message': 'An error occurred while toggling game pause'})  # type: ignore
+        emit('error', {'message': 'An error occurred while toggling game pause'})
 
 def _announce_final_scores() -> None:
-    socketio.emit('final_scores_changed', {'final_scores': state.final_scores})  # type: ignore
+    socketio.emit('final_scores_changed', {'final_scores': state.final_scores})
 
 @socketio.on('end_game')
 def on_end_game() -> None:
     """Stop the game and show everyone the final scores. No answers are lost, so continue_game can undo this."""
     try:
-        if request.sid not in state.dashboard_clients:  # type: ignore
-            emit('error', {'message': 'Unauthorized: Not a dashboard client'})  # type: ignore
+        if request.sid not in state.dashboard_clients:
+            emit('error', {'message': 'Unauthorized: Not a dashboard client'})
             return
-        if _reject_view_only(request.sid):  # type: ignore
+        if _reject_view_only(request.sid):
             return
         if not state.game_started or state.game_ended:
             return
@@ -2634,16 +2588,16 @@ def on_end_game() -> None:
     except Exception as e:
         state.game_ended = state.final_scores is not None
         logger.error(f"Error in on_end_game: {str(e)}", exc_info=True)
-        emit('error', {'message': 'An error occurred while ending the game'})  # type: ignore
+        emit('error', {'message': 'An error occurred while ending the game'})
 
 @socketio.on('continue_game')
 def on_continue_game() -> None:
     """Undo end_game: every team carries on with the question it had."""
     try:
-        if request.sid not in state.dashboard_clients:  # type: ignore
-            emit('error', {'message': 'Unauthorized: Not a dashboard client'})  # type: ignore
+        if request.sid not in state.dashboard_clients:
+            emit('error', {'message': 'Unauthorized: Not a dashboard client'})
             return
-        if _reject_view_only(request.sid):  # type: ignore
+        if _reject_view_only(request.sid):
             return
         if not state.game_ended:
             return
@@ -2657,7 +2611,7 @@ def on_continue_game() -> None:
                 start_new_round_for_pair(team_name)
     except Exception as e:
         logger.error(f"Error in on_continue_game: {str(e)}", exc_info=True)
-        emit('error', {'message': 'An error occurred while carrying on with the game'})  # type: ignore
+        emit('error', {'message': 'An error occurred while carrying on with the game'})
 
 def handle_dashboard_disconnect(sid: str) -> None:
     """Handle disconnect logic for dashboard clients with proper cleanup and error handling"""
@@ -2675,12 +2629,12 @@ def handle_dashboard_disconnect(sid: str) -> None:
 @socketio.on('restart_game')
 def on_restart_game() -> None:
     try:
-        logger.info(f"Received restart_game from {request.sid}")  # type: ignore
-        if request.sid not in state.dashboard_clients:  # type: ignore
-            emit('error', {'message': 'Unauthorized: Not a dashboard client'})  # type: ignore
-            emit('game_reset_complete', to=request.sid)  # type: ignore
+        logger.info(f"Received restart_game from {request.sid}")
+        if request.sid not in state.dashboard_clients:
+            emit('error', {'message': 'Unauthorized: Not a dashboard client'})
+            emit('game_reset_complete', to=request.sid)
             return
-        if _reject_view_only(request.sid):  # type: ignore
+        if _reject_view_only(request.sid):
             return
 
         # First update game state to prevent new answers during reset
@@ -2700,8 +2654,8 @@ def on_restart_game() -> None:
         except Exception as db_error:
             db.session.rollback()
             logger.error(f"Database error during game reset: {str(db_error)}", exc_info=True)
-            emit('error', {'message': 'Database error during reset'})  # type: ignore
-            emit('game_reset_complete', to=request.sid)  # type: ignore
+            emit('error', {'message': 'Database error during reset'})
+            emit('game_reset_complete', to=request.sid)
             return
 
         was_ended = state.game_ended
@@ -2712,9 +2666,9 @@ def on_restart_game() -> None:
         if not state.active_teams:
             if was_ended:
                 _announce_final_scores()
-            socketio.emit('game_state_changed', {'game_started': False})  # type: ignore
+            socketio.emit('game_state_changed', {'game_started': False})
             emit_dashboard_full_update()
-            emit('game_reset_complete', to=request.sid)  # type: ignore
+            emit('game_reset_complete', to=request.sid)
             return
         
         # Reset team state after successful database clear
@@ -2728,12 +2682,12 @@ def on_restart_game() -> None:
         
         # Notify all teams about the reset
         for team_name in state.active_teams.keys():
-            socketio.emit('game_reset', to=team_name)  # type: ignore
+            socketio.emit('game_reset', to=team_name)
         if was_ended:
             _announce_final_scores()
         
         # Ensure all clients are notified of the state change
-        socketio.emit('game_state_changed', {'game_started': False})  # type: ignore
+        socketio.emit('game_state_changed', {'game_started': False})
         
         # Update dashboard with reset state
         emit_dashboard_full_update()
@@ -2741,11 +2695,11 @@ def on_restart_game() -> None:
         # Notify dashboard clients that reset is complete
         logger.info("Emitting game_reset_complete to all dashboard clients")
         for dash_sid in state.dashboard_clients:
-            socketio.emit('game_reset_complete', to=dash_sid)  # type: ignore
+            socketio.emit('game_reset_complete', to=dash_sid)
             
     except Exception as e:
         logger.error(f"Error in on_restart_game: {str(e)}", exc_info=True)
-        emit('error', {'message': 'An error occurred while restarting the game'})  # type: ignore
+        emit('error', {'message': 'An error occurred while restarting the game'})
 
 @app.route('/api/dashboard/data', methods=['GET'])
 def get_dashboard_data():

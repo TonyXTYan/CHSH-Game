@@ -1,30 +1,49 @@
 import logging
+from typing import Any, Dict, List, NotRequired, Optional, Set, Tuple, TypedDict
 
 from src.looks import get_default_look
 
 logger = logging.getLogger(__name__)
 
 
+class TeamState(TypedDict):
+    players: List[str]  # Session IDs
+    team_id: int
+    current_round_number: int
+    combo_tracker: Dict[Tuple[str, str], int]
+    answered_current_round: Dict[str, bool]  # {sid: True}
+    status: str
+    player_slots: NotRequired[Dict[str, int]]  # {sid: slot number}
+    current_db_round_id: NotRequired[Optional[int]]  # Absent until the team's first question
+    needs_round: NotRequired[bool]
+
+
+class DisconnectedPlayer(TypedDict):
+    player_session_id: str
+    player_slot: int
+    disconnect_time: float
+
+
 class AppState:
     def __init__(self):
-        self.active_teams = {}  # {team_name: {'players': [], 'team_id': db_team_id, 'current_round_number': 0, 'combo_tracker': {}, 'current_db_round_id': None, 'answered_current_round': {}, 'player_slots': {sid: slot_number}}}
-        self.player_to_team = {}  # {sid: team_name}
-        self.connected_players = set()  # All connected player SIDs
-        self.dashboard_clients = set() # Stores SIDs of connected dashboard clients
-        self.view_only_dashboards = set()  # The dashboard_clients that get updates but may not control the game
+        self.active_teams: Dict[str, TeamState] = {}  # {team_name: team state}
+        self.player_to_team: Dict[str, str] = {}  # {sid: team_name}
+        self.connected_players: Set[str] = set()  # All connected player SIDs
+        self.dashboard_clients: Set[str] = set() # Stores SIDs of connected dashboard clients
+        self.view_only_dashboards: Set[str] = set()  # The dashboard_clients that get updates but may not control the game
         self.game_started = False # Track if game has started
         self.game_paused = False # Track if game is paused
         self.game_ended = False  # The host ended the game to show the scores. It stays started, so that the host can carry on.
-        self.final_scores = None  # The final leaderboard while the game is ended, from build_final_scores
+        self.final_scores: Optional[Dict[str, Any]] = None  # The final leaderboard while the game is ended, from build_final_scores
         self.answer_stream_enabled = False # Track if answer streaming is enabled
         # Internal storage for game mode with normalization
         self._game_mode = 'aqmjoe'  # Track current game mode: 'classic', 'simplified', or 'aqmjoe'
         self.game_theme = 'aqmjoe'  # Track current game theme: 'classic', 'food', etc.
         self.game_look = get_default_look()  # Colors of every page, a key of GAME_LOOKS. Separate from game_theme, which sets the questions.
         # Store team ID to team name mapping for faster lookups
-        self.team_id_to_name = {} # {team_id: team_name}
+        self.team_id_to_name: Dict[int, str] = {} # {team_id: team_name}
         # Track disconnected players for reconnection - maps team_name to disconnected player info
-        self.disconnected_players = {}  # {team_name: {'player_session_id': old_sid, 'player_slot': 1|2, 'disconnect_time': timestamp}}
+        self.disconnected_players: Dict[str, DisconnectedPlayer] = {}  # {team_name: who left}
 
     @property
     def game_mode(self):

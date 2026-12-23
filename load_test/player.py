@@ -85,7 +85,7 @@ class Player:
             )
             
             # Register event handlers
-            self._register_event_handlers()
+            self._register_event_handlers(self.socket)
             
             # Connect with timeout
             start_time = time.time()
@@ -122,33 +122,33 @@ class Player:
                 self.metrics_callback('connection_error', self.player_id, str(e))
             return False
     
-    def _register_event_handlers(self):
+    def _register_event_handlers(self, socket: socketio.AsyncClient):
         """Register Socket.io event handlers."""
         
-        @self.socket.event
+        @socket.event
         async def connect():
             logger.debug(f"Player {self.player_id} Socket.io connected")
         
-        @self.socket.event
+        @socket.event
         async def disconnect():
             logger.debug(f"Player {self.player_id} Socket.io disconnected")
             if not self.should_shutdown:
                 self.state = PlayerState.DISCONNECTED
         
-        @self.socket.event
+        @socket.event
         async def connection_established(data):
             """Handle connection_established event from server."""
             logger.debug(f"Player {self.player_id} connection established: {data}")
             self.game_started = data.get('game_started', False)
         
-        @self.socket.event
+        @socket.event
         async def error(data):
             """Handle error events from server."""
             error_msg = data.get('message', 'Unknown error')
             logger.warning(f"Player {self.player_id} received error: {error_msg}")
             self.metrics.record_error(f'server_error: {error_msg}')
         
-        @self.socket.event
+        @socket.event
         async def team_created(data):
             """Handle team_created event."""
             self.team_name = data.get('team_name')
@@ -157,7 +157,7 @@ class Player:
             self.state = PlayerState.IN_TEAM
             logger.debug(f"Player {self.player_id} created team {self.team_name}")
         
-        @self.socket.event
+        @socket.event
         async def team_joined(data):
             """Handle team_joined event."""
             self.team_name = data.get('team_name')
@@ -166,24 +166,24 @@ class Player:
             self.state = PlayerState.IN_TEAM
             logger.debug(f"Player {self.player_id} joined team {self.team_name}")
         
-        @self.socket.event
+        @socket.event
         async def game_start(data):
             """Handle game start event."""
             self.game_started = True
             logger.debug(f"Player {self.player_id} game started")
         
-        @self.socket.event
+        @socket.event
         async def new_question(data):
             """Handle new question event and submit answer."""
             await self._handle_new_question(data)
         
-        @self.socket.event
+        @socket.event
         async def answer_confirmed(data):
             """Handle answer confirmation."""
             self.metrics.record_answer_confirmed()
             logger.debug(f"Player {self.player_id} answer confirmed: {data.get('message')}")
         
-        @self.socket.event
+        @socket.event
         async def round_complete(data):
             """Handle round completion."""
             self.rounds_completed += 1
@@ -292,6 +292,8 @@ class Player:
             
             # Wait for the calculated delay
             await asyncio.sleep(delay)
+            if self.socket is None:
+                return
             
             # Submit answer (randomly True or False)
             answer = random.choice([True, False])

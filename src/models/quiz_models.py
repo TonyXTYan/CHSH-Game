@@ -1,8 +1,19 @@
+from typing import TYPE_CHECKING, Any
 from flask_sqlalchemy import SQLAlchemy
 from sqlalchemy import inspect, text
 import enum
 
+if TYPE_CHECKING:
+    from flask_sqlalchemy.extension import _FSAModel
+
 db = SQLAlchemy()
+
+if TYPE_CHECKING:
+    class Model(_FSAModel):
+        """db.Model, whose type leaves out the constructor that SQLAlchemy adds."""
+        def __init__(self, **columns: Any) -> None: ...
+else:
+    Model = db.Model
 
 class ItemEnum(enum.Enum):
     A = 'A'
@@ -10,7 +21,7 @@ class ItemEnum(enum.Enum):
     X = 'X'
     Y = 'Y'
 
-class Teams(db.Model):  # type: ignore
+class Teams(Model):
     __tablename__ = 'teams'
     team_id = db.Column(db.Integer, primary_key=True, autoincrement=True)
     team_name = db.Column(db.String(100), nullable=False, index=True)
@@ -26,7 +37,7 @@ class Teams(db.Model):  # type: ignore
         db.Index('idx_teams_active_created', 'is_active', 'created_at'),
     )
 
-class Answers(db.Model):  # type: ignore
+class Answers(Model):
     __tablename__ = 'answers'
     answer_id = db.Column(db.Integer, primary_key=True, autoincrement=True)
     team_id = db.Column(db.Integer, db.ForeignKey('teams.team_id'), nullable=False, index=True)
@@ -43,7 +54,7 @@ class Answers(db.Model):  # type: ignore
         db.Index('idx_answers_team_item', 'team_id', 'assigned_item'),
     )
 
-class PairQuestionRounds(db.Model):  # type: ignore
+class PairQuestionRounds(Model):
     __tablename__ = 'pair_question_rounds'
     round_id = db.Column(db.Integer, primary_key=True, autoincrement=True)
     team_id = db.Column(db.Integer, db.ForeignKey('teams.team_id'), nullable=False, index=True)

@@ -1,10 +1,10 @@
 from datetime import datetime
-from flask import request
 from flask_socketio import emit, join_room, leave_room
 from src.config import socketio, db
 from src.state import state
 from src.models.quiz_models import Teams, PairQuestionRounds, Answers, ItemEnum
 from src.game_logic import start_new_round_for_pair
+from src.sockets.socket_request import request
 import logging
 from typing import Dict, Any, Optional
 
@@ -19,26 +19,26 @@ def _import_dashboard_functions():
 @socketio.on('submit_answer')
 def on_submit_answer(data: Dict[str, Any]) -> None:
     try:
-        sid = request.sid  # type: ignore
+        sid = request.sid
         if sid not in state.player_to_team:
-            emit('error', {'message': 'You are not in a team or session expired.'})  # type: ignore
+            emit('error', {'message': 'You are not in a team or session expired.'})
             return
             
         if state.game_paused:
-            emit('error', {'message': 'Game is currently paused.'})  # type: ignore
+            emit('error', {'message': 'Game is currently paused.'})
             return
         if state.game_ended:
-            emit('error', {'message': 'The game has ended.'})  # type: ignore
+            emit('error', {'message': 'The game has ended.'})
             return
         team_name = state.player_to_team[sid]
         team_info = state.active_teams.get(team_name)
         if not team_info or len(team_info['players']) != 2:
-            emit('error', {'message': 'Team not valid or other player missing.'})  # type: ignore
+            emit('error', {'message': 'Team not valid or other player missing.'})
             return
         
         # Check if team is in proper active state (both players connected)
         if team_info.get('status') != 'active':
-            emit('error', {'message': 'Team is not active. Waiting for all players to connect.'})  # type: ignore
+            emit('error', {'message': 'Team is not active. Waiting for all players to connect.'})
             return
 
         round_id = data.get('round_id')
@@ -46,24 +46,24 @@ def on_submit_answer(data: Dict[str, Any]) -> None:
         response_bool = data.get('answer')
 
         if round_id != team_info.get('current_db_round_id') or assigned_item_str is None or response_bool is None:
-            emit('error', {'message': 'Invalid answer submission data.'})  # type: ignore
+            emit('error', {'message': 'Invalid answer submission data.'})
             return
 
         try:
             assigned_item_enum = ItemEnum(assigned_item_str)
         except ValueError:
-            emit('error', {'message': 'Invalid item in answer.'})  # type: ignore
+            emit('error', {'message': 'Invalid item in answer.'})
             return
 
         player_slot = state.get_player_slot(team_name, sid)
         if team_info['answered_current_round'].get(sid):
-            emit('error', {'message': 'You have already answered this round.'})  # type: ignore
+            emit('error', {'message': 'You have already answered this round.'})
             return
 
         # Load the round before adding the answer, so both are written in one flush
         round_db_entry = PairQuestionRounds.query.get(round_id)
         if not round_db_entry:
-            emit('error', {'message': 'Round not found in DB.'})  # type: ignore
+            emit('error', {'message': 'Round not found in DB.'})
             db.session.rollback()
             return
         # Read what is needed later now: objects are reloaded from the database after a commit
@@ -98,7 +98,7 @@ def on_submit_answer(data: Dict[str, Any]) -> None:
         # Selectively invalidate caches for the affected team only
         _, _, _, _, invalidate_team_caches = _import_dashboard_functions()
         invalidate_team_caches(team_name)
-        emit('answer_confirmed', {'message': f'Round {team_info["current_round_number"]} answer received'}, to=sid)  # type: ignore
+        emit('answer_confirmed', {'message': f'Round {team_info["current_round_number"]} answer received'}, to=sid)
 
         # Emit to dashboard
         answer_for_dash = {
@@ -111,7 +111,7 @@ def on_submit_answer(data: Dict[str, Any]) -> None:
             'response_value': response_bool
         }
         for dash_sid in state.dashboard_clients:
-            socketio.emit('new_answer_for_dashboard', answer_for_dash, to=dash_sid)  # type: ignore
+            socketio.emit('new_answer_for_dashboard', answer_for_dash, to=dash_sid)
         
         # Only emit team update, not full dashboard refresh
         from src.sockets.dashboard import request_dashboard_team_update
@@ -147,14 +147,14 @@ def on_submit_answer(data: Dict[str, Any]) -> None:
                         'p1_answer': p1_answer,  # May be None if session ID mismatch
                         'p2_answer': p2_answer   # May be None if session ID mismatch
                     }
-                }, to=team_name)  # type: ignore
+                }, to=team_name)
             else:
                 # Fallback if team data is incomplete
                 socketio.emit('round_complete', {
                     'team_name': team_name,
                     'round_number': team_info['current_round_number']
-                }, to=team_name)  # type: ignore
+                }, to=team_name)
             start_new_round_for_pair(team_name)
     except Exception as e:
         logger.error(f"Error in on_submit_answer: {str(e)}", exc_info=True)
-        emit('error', {'message': 'An error occurred while submitting your answer'})  # type: ignore
+        emit('error', {'message': 'An error occurred while submitting your answer'})

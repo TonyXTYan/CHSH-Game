@@ -1,12 +1,13 @@
 from datetime import datetime
-from flask import request, has_app_context
+from flask import has_app_context
 from flask_socketio import emit, join_room, leave_room
 from sqlalchemy import func
 from src.broadcast import Coalescer
 from src.config import app, socketio, db
-from src.state import state
+from src.state import TeamState, state
 from src.models.quiz_models import Teams, PairQuestionRounds, Answers
 from src.game_logic import count_completed_combos, start_new_round_for_pair
+from src.sockets.socket_request import request
 import logging
 import time
 from typing import Dict, Any, List, Optional, Tuple
@@ -16,7 +17,7 @@ logger = logging.getLogger(__name__)
 
 TEAMS_UPDATED_INTERVAL = 0.5  # seconds - minimum gap between broadcasts of the joinable teams
 
-def _get_player_slot_in_team(team_info: Dict[str, Any], sid: str) -> Optional[int]:
+def _get_player_slot_in_team(team_info: TeamState, sid: str) -> Optional[int]:
     """Get which player slot (1 or 2) a session ID occupies in a team"""
     try:
         player_index = team_info['players'].index(sid)
@@ -41,7 +42,7 @@ def _get_actual_player_slot(team_id: int, sid: str) -> Optional[int]:
         logger.error(f"Error getting actual player slot: {str(e)}")
         return None
 
-def _track_disconnected_player(team_name: str, sid: str, team_info: Dict[str, Any]) -> None:
+def _track_disconnected_player(team_name: str, sid: str, team_info: TeamState) -> None:
     """Track a disconnected player for potential reconnection"""
     player_slot = _get_player_slot_in_team(team_info, sid)
     if player_slot:
@@ -113,7 +114,7 @@ def _reactivate_team_internal(team_name: str, sid: str) -> bool:
         state.player_to_team[sid] = team_name
         state.team_id_to_name[team.team_id] = team_name
         
-        join_room(team_name, sid=sid)  # type: ignore
+        join_room(team_name, sid=sid)
         
         return True
     except Exception as e:
@@ -175,11 +176,11 @@ def _broadcast_teams_updated() -> None:
         if len(team_info['players']) == 2:
             not_needed.update(team_info['players'])
     if not not_needed:
-        socketio.emit('teams_updated', update)  # type: ignore
+        socketio.emit('teams_updated', update)
         return
     recipients = [sid for sid in state.connected_players if sid not in not_needed]
     if recipients:
-        socketio.emit('teams_updated', update, to=recipients)  # type: ignore
+        socketio.emit('teams_updated', update, to=recipients)  # pyright: ignore[reportArgumentType]  # The stub leaves out lists
 
 teams_updated_coalescer = Coalescer(_broadcast_teams_updated, TEAMS_UPDATED_INTERVAL)
 
@@ -195,7 +196,7 @@ def get_team_members(team_name: str) -> List[str]:
 @socketio.on('connect')
 def handle_connect() -> None:
     try:
-        sid = request.sid  # type: ignore
+        sid = request.sid
         logger.info(f'Client connected: {sid}')
         
         # By default, treat all non-dashboard connections as players
@@ -210,13 +211,13 @@ def handle_connect() -> None:
             'game_theme': state.game_theme,
             'game_look': state.game_look,
             'final_scores': state.final_scores
-        })  # type: ignore
+        })
     except Exception as e:
         logger.error(f"Error in handle_connect: {str(e)}", exc_info=True)
 
 @socketio.on('disconnect')
 def handle_disconnect() -> None:
-    sid = request.sid  # type: ignore
+    sid = request.sid
     logger.info(f'Client disconnected: {sid}')
     try:
         # Handle dashboard client disconnection
@@ -265,7 +266,7 @@ def handle_disconnect() -> None:
                             # Always update status to waiting_pair when there's only one player
                             team_info['status'] = 'waiting_pair'
                             
-                            emit('player_left', {'message': 'A team member has disconnected.'}, to=team_name)  # type: ignore
+                            emit('player_left', {'message': 'A team member has disconnected.'}, to=team_name)
                             # Keep team active with remaining player, but disable response input
                             emit('team_status_update', {
                                 'team_name': team_name,
@@ -273,7 +274,7 @@ def handle_disconnect() -> None:
                                 'members': remaining_players,
                                 'game_started': state.game_started,
                                 'disable_input': True  # Disable response input when team is incomplete
-                            }, to=team_name)  # type: ignore
+                            }, to=team_name)
                         else:
                             # If no players left, mark team as inactive and clear tracking
                             _clear_disconnected_player_tracking(team_name)
@@ -320,17 +321,17 @@ def _validate_team_name(team_name: Any) -> Tuple[bool, str, str]:
 def on_create_team(data: Dict[str, Any]) -> None:
     try:
         raw_team_name = data.get('team_name') if isinstance(data, dict) else None
-        sid = request.sid  # type: ignore
+        sid = request.sid
 
         # Validate team name format
         is_valid, error_msg, team_name = _validate_team_name(raw_team_name)
         if not is_valid:
-            emit('error', {'message': error_msg})  # type: ignore
+            emit('error', {'message': error_msg})
             return
 
         # Check if team name already exists as active team
         if team_name in state.active_teams or Teams.query.filter_by(team_name=team_name, is_active=True).first():
-            emit('error', {'message': 'Team name already exists or is active'})  # type: ignore
+            emit('error', {'message': 'Team name already exists or is active'})
             return
 
         # Check if team name exists as inactive team - if so, reactivate it
@@ -348,15 +349,15 @@ def on_create_team(data: Dict[str, Any]) -> None:
                     'game_theme': state.game_theme,
                     'player_slot': 1,
                     'is_reactivated': True  # Flag to indicate this was a reactivation
-                })  # type: ignore
-                emit('team_status_update', {'status': 'created'}, to=request.sid)  # type: ignore
+                })
+                emit('team_status_update', {'status': 'created'}, to=request.sid)
                 
                 teams_updated_coalescer.request()
                 
                 request_dashboard_team_update()
                 return
             else:
-                emit('error', {'message': 'An error occurred while reactivating the team'})  # type: ignore
+                emit('error', {'message': 'An error occurred while reactivating the team'})
                 return
 
         # Create new team if no existing team found
@@ -380,7 +381,7 @@ def on_create_team(data: Dict[str, Any]) -> None:
         }
         state.player_to_team[sid] = team_name
         state.team_id_to_name[new_team_db.team_id] = team_name
-        join_room(team_name, sid=sid)  # type: ignore
+        join_room(team_name, sid=sid)
         
         emit('team_created', {
             'team_name': team_name,
@@ -390,34 +391,34 @@ def on_create_team(data: Dict[str, Any]) -> None:
             'game_mode': state.game_mode,
             'game_theme': state.game_theme,
             'player_slot': 1  # Creator is always assigned to player1_session_id (slot 1)
-        })  # type: ignore
+        })
         # This team_status_update for 'created' seems specific to the creator,
         # and might be redundant if 'team_created' already conveys enough.
         # Consider if this is still needed or if 'team_created' is sufficient.
         # For now, keeping it as it was.
-        emit('team_status_update', {'status': 'created'}, to=request.sid)  # type: ignore
+        emit('team_status_update', {'status': 'created'}, to=request.sid)
         
         teams_updated_coalescer.request()
         
         request_dashboard_team_update()
     except Exception as e:
         logger.error(f"Error in on_create_team: {str(e)}", exc_info=True)
-        emit('error', {'message': 'An error occurred while creating the team'})  # type: ignore
+        emit('error', {'message': 'An error occurred while creating the team'})
 
 @socketio.on('join_team')
 def on_join_team(data: Dict[str, Any]) -> None:
     try:
         team_name = data.get('team_name')
-        sid = request.sid  # type: ignore
+        sid = request.sid
         if not team_name or team_name not in state.active_teams:
-            emit('error', {'message': 'Team not found or invalid team name.'})  # type: ignore
+            emit('error', {'message': 'Team not found or invalid team name.'})
             return
         team_info = state.active_teams[team_name]
         if len(team_info['players']) >= 2:
-            emit('error', {'message': 'Team is already full.'})  # type: ignore
+            emit('error', {'message': 'Team is already full.'})
             return
         if sid in team_info['players']:
-            emit('error', {'message': 'You are already in this team.'})  # type: ignore
+            emit('error', {'message': 'You are already in this team.'})
             return
 
         # Check if this is a valid reconnection by matching session IDs
@@ -428,7 +429,7 @@ def on_join_team(data: Dict[str, Any]) -> None:
         
         team_info['players'].append(sid)
         state.player_to_team[sid] = team_name
-        join_room(team_name, sid=sid)  # type: ignore
+        join_room(team_name, sid=sid)
         
         # Using Session.get() instead of Query.get()
         db_team = db.session.get(Teams, team_info['team_id'])
@@ -491,7 +492,7 @@ def on_join_team(data: Dict[str, Any]) -> None:
             'game_mode': state.game_mode,
             'game_theme': state.game_theme,
             'player_slot': actual_player_slot
-        }, to=sid)  # type: ignore
+        }, to=sid)
         
         # Notify all team members (including the one who just joined) about the team's current state
         # This replaces the separate 'player_joined' and multiple 'team_status_update' emits
@@ -502,7 +503,7 @@ def on_join_team(data: Dict[str, Any]) -> None:
             'game_started': state.game_started,
             'game_paused': state.game_paused,  # Players who join during a pause missed its announcement
             'disable_input': False if team_is_now_full else True  # Enable input only when team is full
-        }, to=team_name)  # type: ignore
+        }, to=team_name)
         
         # Update all clients about the list of available teams
         teams_updated_coalescer.request()
@@ -523,27 +524,27 @@ def on_join_team(data: Dict[str, Any]) -> None:
 
     except Exception as e:
         logger.error(f"Error in on_join_team: {str(e)}", exc_info=True)
-        emit('error', {'message': 'An error occurred while joining the team'})  # type: ignore
+        emit('error', {'message': 'An error occurred while joining the team'})
 
 @socketio.on('reactivate_team')
 def on_reactivate_team(data: Dict[str, Any]) -> None:
     try:
         team_name = data.get('team_name')
-        sid = request.sid  # type: ignore
+        sid = request.sid
         
         if not team_name:
-            emit('error', {'message': 'Team name is required'})  # type: ignore
+            emit('error', {'message': 'Team name is required'})
             return
             
         # Check if team exists as inactive
         inactive_team = Teams.query.filter_by(team_name=team_name, is_active=False).first()
         if not inactive_team:
-            emit('error', {'message': 'Team not found or is already active'})  # type: ignore
+            emit('error', {'message': 'Team not found or is already active'})
             return
             
         # Check if team name would conflict with any active team
         if team_name in state.active_teams:
-            emit('error', {'message': 'An active team with this name already exists'})  # type: ignore
+            emit('error', {'message': 'An active team with this name already exists'})
             return
             
         # Use the internal reactivation helper
@@ -559,7 +560,7 @@ def on_reactivate_team(data: Dict[str, Any]) -> None:
                 'game_theme': state.game_theme,
                 'player_slot': 1,  # Player reactivating team is assigned to player1_session_id (slot 1)
                 'is_reactivated': True  # Flag to indicate this was a reactivation
-            })  # type: ignore
+            })
             
             # ADD THIS: Send team_status_update event to properly set team status
             emit('team_status_update', {
@@ -568,23 +569,23 @@ def on_reactivate_team(data: Dict[str, Any]) -> None:
                 'members': get_team_members(team_name),
                 'game_started': state.game_started,
                 'disable_input': True  # Disable input when team is incomplete
-            }, to=team_name)  # type: ignore
+            }, to=team_name)
             
             teams_updated_coalescer.request()
             
             request_dashboard_team_update()
         else:
-            emit('error', {'message': 'An error occurred while reactivating the team'})  # type: ignore
+            emit('error', {'message': 'An error occurred while reactivating the team'})
             
     except Exception as e:
         logger.error(f"Error in on_reactivate_team: {str(e)}", exc_info=True)
-        emit('error', {'message': 'An error occurred while reactivating the team'})  # type: ignore
+        emit('error', {'message': 'An error occurred while reactivating the team'})
 
 @socketio.on('get_reconnectable_teams')
 def on_get_reconnectable_teams(data: Dict[str, Any]) -> None:
     """Get list of teams that a player can reconnect to"""
     try:
-        sid = request.sid  # type: ignore
+        sid = request.sid
         reconnectable_teams = []
         
         # Find teams that are waiting for a player and have a disconnected player tracked
@@ -600,25 +601,25 @@ def on_get_reconnectable_teams(data: Dict[str, Any]) -> None:
                     'player_slot': disconnected_info['player_slot']
                 })
         
-        emit('reconnectable_teams', {'teams': reconnectable_teams})  # type: ignore
+        emit('reconnectable_teams', {'teams': reconnectable_teams})
         
     except Exception as e:
         logger.error(f"Error in on_get_reconnectable_teams: {str(e)}", exc_info=True)
-        emit('error', {'message': 'An error occurred while getting reconnectable teams'})  # type: ignore
+        emit('error', {'message': 'An error occurred while getting reconnectable teams'})
 
 @socketio.on('leave_team')
 def on_leave_team(data: Dict[str, Any]) -> None:
     try:
-        sid = request.sid  # type: ignore
+        sid = request.sid
         if sid not in state.player_to_team:
-            emit('error', {'message': 'You are not in a team.'})  # type: ignore
+            emit('error', {'message': 'You are not in a team.'})
             return
         team_name = state.player_to_team[sid]
         team_info = state.active_teams.get(team_name)
         if not team_info:
             if sid in state.player_to_team: # Check before deleting
                  del state.player_to_team[sid]
-            emit('error', {'message': 'Team info not found, you have been removed.'})  # type: ignore
+            emit('error', {'message': 'Team info not found, you have been removed.'})
             return
 
         # Using Session.get() instead of Query.get()
@@ -640,14 +641,14 @@ def on_leave_team(data: Dict[str, Any]) -> None:
             if len(team_info['players']) > 0:
                 # Always set status to waiting_pair when there's only one player left
                 team_info['status'] = 'waiting_pair'
-                emit('player_left', {'message': 'A team member has left.'}, to=team_name)  # type: ignore
+                emit('player_left', {'message': 'A team member has left.'}, to=team_name)
                 emit('team_status_update', {
                     'team_name': team_name,
                     'status': 'waiting_pair', 
                     'members': get_team_members(team_name),
                     'game_started': state.game_started,
                     'disable_input': True  # Disable input when team becomes incomplete
-                }, to=team_name)  # type: ignore
+                }, to=team_name)
             else:
                 # No players left, team becomes inactive and clear tracking
                 _clear_disconnected_player_tracking(team_name)
@@ -673,7 +674,7 @@ def on_leave_team(data: Dict[str, Any]) -> None:
                 _, _, _, _, invalidate_team_caches = _import_dashboard_functions()
                 invalidate_team_caches(team_name)
 
-            emit('left_team_success', {'message': 'You have left the team.'}, to=sid)  # type: ignore
+            emit('left_team_success', {'message': 'You have left the team.'}, to=sid)
             try:
                 leave_room(team_name, sid=sid)
             except Exception as e: # Catch potential error if room/sid is already gone
@@ -687,4 +688,4 @@ def on_leave_team(data: Dict[str, Any]) -> None:
             request_dashboard_team_update()
     except Exception as e:
         logger.error(f"Error in on_leave_team: {str(e)}", exc_info=True)
-        emit('error', {'message': 'An error occurred while leaving the team'})  # type: ignore
+        emit('error', {'message': 'An error occurred while leaving the team'})

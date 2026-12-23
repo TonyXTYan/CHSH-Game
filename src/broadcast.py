@@ -47,7 +47,7 @@ class Coalescer:
 
     def _run(self) -> None:
         while True:
-            socketio.sleep(max(0.0, self._next_allowed - monotonic()))
+            socketio.sleep(max(0.0, self._next_allowed - monotonic()))  # pyright: ignore[reportArgumentType]  # The stub wrongly wants an int
             with self._lock:
                 self._pending = False
             started = monotonic()
