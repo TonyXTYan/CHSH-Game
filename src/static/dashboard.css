@@ -603,6 +603,59 @@ body:not(.game-started) .team-row td:nth-child(2) {
     font-size: 17px;
 }
 
+/* Teams that both said Green and never missed, if the host turned the highlight on */
+body:not(.highlight-quantum) .quantum-badge,
+body:not(.highlight-quantum) .quantum-note,
+.panel:not(:has(.quantum-badge)) .quantum-note,
+#leaderboard:not(:has(.quantum-badge)) .quantum-note,
+body:not(.aqmjoe-mode) #quantum-control {
+    display: none;
+}
+
+.highlight-quantum .team-row.quantum {
+    background: var(--good);
+    color: var(--good-ink);
+}
+
+.highlight-quantum .team-row.quantum td:first-child {
+    padding-left: 14px;
+    box-shadow: inset 6px 0 0 var(--good-ink);
+}
+
+.quantum-badge {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 2px 12px;
+    width: fit-content;
+    margin: 6px 0;
+    padding: 6px 14px;
+    border-radius: var(--round);
+    background: var(--good);
+    color: var(--good-ink);
+    font-size: 20px;
+    font-weight: 700;
+    line-height: 1.25;
+}
+
+.team-row .quantum-badge {
+    padding: 0;
+}
+
+.quantum-badge .chip {
+    margin-right: 0;
+}
+
+.quantum-odds {
+    flex-basis: 100%;
+    font-weight: 500;
+}
+
+.quantum-note {
+    margin-top: 14px;
+    font-size: 20px;
+}
+
 /* Below the game: answer log and host controls */
 .more {
     display: flex;

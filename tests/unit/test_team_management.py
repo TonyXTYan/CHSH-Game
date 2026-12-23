@@ -221,6 +221,7 @@ def test_handle_connect(mock_request_context):
             'game_mode': state.game_mode,
             'game_theme': state.game_theme,
             'game_look': state.game_look,
+            'highlight_quantum': state.highlight_quantum,
             'final_scores': None
         })
         mock_dashboard_update.assert_called_once()

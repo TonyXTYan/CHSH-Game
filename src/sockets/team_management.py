@@ -210,6 +210,7 @@ def handle_connect() -> None:
             'game_mode': state.game_mode,
             'game_theme': state.game_theme,
             'game_look': state.game_look,
+            'highlight_quantum': state.highlight_quantum,
             'final_scores': state.final_scores
         })
     except Exception as e:

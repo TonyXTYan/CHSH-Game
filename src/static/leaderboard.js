@@ -10,6 +10,13 @@ function createText(tag, className, text) {
     return element;
 }
 
+// The team's name, with its badge if it has one. quantum-highlight.js shows or hides the badges.
+function createName(team) {
+    const name = createText('strong', '', team.team_name);
+    if (team.quantum_sign) name.append(createQuantumBadge(team));
+    return name;
+}
+
 // One step for each of the first three places. Tied teams stand on the same step.
 function createStep(place, teams, mode) {
     const step = document.createElement('li');
@@ -17,7 +24,7 @@ function createStep(place, teams, mode) {
     step.append(createText('span', 'step-place', `${teams.length > 1 ? 'Joint ' : ''}${formatPlace(place)}`));
     const names = createText('div', 'step-names', '');
     names.classList.toggle('many', teams.length > 3);
-    names.append(...teams.map(team => createText('strong', '', team.team_name)));
+    names.append(...teams.map(createName));
     step.append(names, createText('span', 'step-score', formatScore(teams[0], mode)));
     if (teams.length === 1) {
         step.append(createText('span', 'step-rounds', `${teams[0].scored} of ${teams[0].total} rounds`));
@@ -35,7 +42,7 @@ function showLeaderboard(scores) {
     podium.replaceChildren(...steps.map(([place, teams]) => createStep(place, teams, scores.mode)));
     leaderboardRest.replaceChildren(...scores.teams.filter(team => team.place > 3).map(team => {
         const row = document.createElement('li');
-        row.append(createText('span', '', team.place), createText('strong', '', team.team_name),
+        row.append(createText('span', '', team.place), createName(team),
             createText('span', '', formatScore(team, scores.mode)));
         return row;
     }));

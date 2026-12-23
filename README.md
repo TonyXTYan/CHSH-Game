@@ -199,6 +199,8 @@ JOIN_URL=http://192.168.1.20:8080 gunicorn wsgi:app --worker-class eventlet --bi
 
 **Changing the look:** the host can change the colors of every phone and dashboard under Advanced Controls > Look. `GAME_LOOK=clean-dark` sets the look a server starts with. To add one, give it a name in `src/looks.py` and its colors in `src/static/looks.css`.
 
+**Quantum highlight:** in AQM Joe mode, the host can turn on Advanced Controls > Quantum highlight. It marks teams that both answered Green in the same round, have enough rounds and never missed. An agreed plan can only get there by risking a miss at least as likely as the Green pair, so without quantum help $n$ such rounds happen at most 1 time in $2^n$. The state in [AQM Joe Mode](#aqm-joe-mode) gives one in 1 of 12 two-color rounds, or about 1 in 48 of all rounds, and never misses. So about half of perfect quantum teams have one after 32 rounds, and nearly nine in ten after 100.
+
 **Deploying to Fly.io:**
 
 Each push to `master` goes live by itself once its tests and type checks pass (`.github/workflows/deploy.yml`). A deploy restarts the server and ends any game in progress, so pause deploys before a live event:

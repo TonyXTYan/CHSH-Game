@@ -1184,6 +1184,10 @@ function updateTeamsImmediate(teams) {
         statusDot.className = `team-status ${statusClass}`;
         nameCell.appendChild(statusDot);
         nameCell.appendChild(document.createTextNode(team.team_name));
+        if (team.quantum_sign) {
+            row.classList.add('quantum');
+            nameCell.appendChild(createQuantumBadge(team));
+        }
         
         // Status cell
         let statusText = 'Inactive';

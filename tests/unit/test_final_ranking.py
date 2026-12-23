@@ -1,7 +1,7 @@
 """The ranking behind the final leaderboard."""
 import pytest
 
-from src.final_scores import build_final_scores
+from src.final_scores import build_final_scores, has_quantum_sign
 
 ITEMS = 'ABXY'
 
@@ -13,6 +13,8 @@ def team(name, rounds, enough=True, chsh=0.0):
         'min_stats_sig': enough,
         'new_matrix': [[rounds.get(i + j, (0, 0)) for j in ITEMS] for i in ITEMS],
         'classic_stats': {'cross_term_combination_statistic': chsh},
+        'green_green_rounds': 0,
+        'quantum_sign': False,
     }
 
 
@@ -78,3 +80,18 @@ def test_rounds_are_counted_by_kind(mode, kinds):
 
 def test_no_teams():
     assert build_final_scores([], 'aqmjoe') == {'mode': 'aqmjoe', 'enough_rounds': False, 'teams': []}
+
+
+PERFECT = {i + j: (2, 2) for i in ITEMS for j in ITEMS}
+
+
+@pytest.mark.parametrize('rounds,enough,green_green,mode,expected', [
+    (PERFECT, True, 1, 'aqmjoe', True),
+    (PERFECT, False, 1, 'aqmjoe', True),  # Both players left after enough rounds
+    (PERFECT, True, 0, 'aqmjoe', False),  # Always Red and Carrots
+    ({**PERFECT, 'XY': (1, 2)}, True, 3, 'aqmjoe', False),
+    ({'AB': (2, 2)}, False, 2, 'aqmjoe', False),
+    (PERFECT, True, 1, 'simplified', False),
+])
+def test_quantum_sign_needs_green_green_enough_rounds_and_no_miss(rounds, enough, green_green, mode, expected):
+    assert has_quantum_sign({**team('Pair', rounds, enough), 'green_green_rounds': green_green}, mode) is expected

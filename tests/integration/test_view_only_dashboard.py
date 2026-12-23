@@ -17,6 +17,7 @@ CONTROL_EVENTS = [
     ('change_game_theme', {'theme': 'food'}),
     ('set_theme_and_mode', {'theme': 'classic', 'mode': 'classic'}),
     ('change_game_look', {'look': 'clean-dark'}),
+    ('set_quantum_highlight', {'enabled': True}),
     ('end_game',),
     ('continue_game',),
 ]
@@ -72,7 +73,7 @@ def received(client, name):
 
 
 def game_settings():
-    return state.game_started, state.game_paused, state.game_mode, state.game_theme, state.game_look, state.game_ended
+    return state.game_started, state.game_paused, state.game_mode, state.game_theme, state.game_look, state.game_ended, state.highlight_quantum
 
 
 def play_one_round(connect, host):
