@@ -14,7 +14,7 @@ import socketio
 from playwright.sync_api import Page, expect
 
 ROOT = Path(__file__).resolve().parents[2]
-SOCKET_IO_URL = 'https://cdn.socket.io/4.6.0/socket.io.min.js'
+ANALYTICS = 'https://www.googletagmanager.com/'  # The only outside address the pages may use. The game works without it.
 FULL_GAME = 32  # Rounds that ask every pair of questions twice in AQM Joe and classic mode
 
 
@@ -30,14 +30,6 @@ def browser_type_launch_args(browser_type_launch_args, browser_type):
     if not os.path.exists(path or browser_type.executable_path) and not os.environ.get('CI'):
         pytest.skip('Chromium is missing. Install it with: playwright install chromium')
     return {**browser_type_launch_args, **({'executable_path': path} if path else {})}
-
-
-@pytest.fixture(scope='session')
-def socket_io_script():
-    """The script that the pages load from a CDN, fetched once instead of by every page."""
-    response = requests.get(SOCKET_IO_URL, timeout=30)
-    response.raise_for_status()
-    return response.text
 
 
 class Server:
@@ -92,17 +84,21 @@ def server(running_server):
 
 
 @pytest.fixture
-def open_page(new_context, server, socket_io_script):
-    """Open a page as a separate device. The test fails if a script on any page throws an error."""
+def open_page(new_context, server):
+    """Open a page as a separate device without internet access.
+
+    The test fails if a script on any page throws an error, or if a page needs a new outside address.
+    """
     script_errors = []
+    outside_requests = []
 
     def route(route):
         if route.request.url.startswith(server):
             route.continue_()
-        elif route.request.url == SOCKET_IO_URL:
-            route.fulfill(content_type='text/javascript', body=socket_io_script)
         else:
-            route.abort()  # Analytics
+            if not route.request.url.startswith(ANALYTICS):
+                outside_requests.append(route.request.url)
+            route.abort()
 
     def _open(path, connected='Connected to server') -> Page:
         page = new_context().new_page()
@@ -115,6 +111,7 @@ def open_page(new_context, server, socket_io_script):
 
     yield _open
     assert script_errors == []
+    assert outside_requests == []
 
 
 @pytest.fixture
