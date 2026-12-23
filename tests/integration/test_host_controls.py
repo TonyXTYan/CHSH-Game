@@ -115,6 +115,23 @@ def test_reset_clears_scores_and_the_next_game_starts_from_round_one(connect, ho
     assert sum(total for row in team['new_matrix'] for _, total in row) == 1
 
 
+def test_reset_keeps_teams_whose_players_left(host, pair, connect):
+    gone = [connect('create_team', {'team_name': 'Gone'}), connect('join_team', {'team_name': 'Gone'})]
+    host.emit('start_game')
+    play(pair, 1)
+    play(gone, 1)
+    for client in gone:
+        client.disconnect()
+
+    host.emit('restart_game')
+
+    assert {team['team_name']: team['is_active'] for team in dashboard.get_all_teams()} == {'Pair': True, 'Gone': False}
+    assert Answers.query.count() == 0
+    host.emit('start_game')
+    play(pair, 1)
+    assert Answers.query.count() == 2
+
+
 def test_reset_without_teams_completes(host):
     host.emit('start_game')
     host.get_received()

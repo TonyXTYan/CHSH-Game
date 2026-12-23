@@ -650,11 +650,6 @@ function handleResetGame() {
     }
 
     if (!confirmingStop) {
-        // Count inactive teams with players
-        const inactiveTeamsCount = lastReceivedTeams.filter(team =>
-            team.is_active && (!team.player1_sid && !team.player2_sid)
-        ).length;
-
         // Ensure any previous mouseout listener is removed before adding a new one
         if (currentConfirmMouseOutListener && resetBtn) {
             resetBtn.removeEventListener('mouseout', currentConfirmMouseOutListener);
@@ -672,11 +667,7 @@ function handleResetGame() {
         let secondsLeft = 3;
         countdownActive = true;
         
-        const message = inactiveTeamsCount > 0 ?
-            `Reset game stats and remove ${inactiveTeamsCount} inactive team${inactiveTeamsCount !== 1 ? 's' : ''}? (${secondsLeft})` :
-            `Reset game stats? (${secondsLeft})`;
-        
-        resetBtn.textContent = message;
+        resetBtn.textContent = `Reset game stats? (${secondsLeft})`;
 
         countdownInterval = setInterval(() => {
             if (!countdownActive) {
@@ -688,10 +679,7 @@ function handleResetGame() {
             secondsLeft--;
             if (secondsLeft > 0) {
                 if (confirmingStop) {
-                    const message = inactiveTeamsCount > 0 ?
-                        `Reset game stats and remove ${inactiveTeamsCount} inactive team${inactiveTeamsCount !== 1 ? 's' : ''}? (${secondsLeft})` :
-                        `Reset game stats? (${secondsLeft})`;
-                    resetBtn.textContent = message;
+                    resetBtn.textContent = `Reset game stats? (${secondsLeft})`;
                 }
             } else {
                 cleanupResetConfirmation(resetBtn);
