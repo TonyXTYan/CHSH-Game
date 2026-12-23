@@ -1070,7 +1070,7 @@ def _calculate_success_statistics(team_name: str) -> Dict[str, Optional[float]]:
         total_rounds = sum(pair_counts.values())
         if total_rounds > 0:
             # Uncertainty for normalized score based on binomial distribution
-            score_uncertainty = 2 / math.sqrt(total_rounds)  # Conservative estimate
+            score_uncertainty = 1 / math.sqrt(total_rounds)  # Conservative estimate
         else:
             score_uncertainty = None
             
@@ -1547,7 +1547,8 @@ def _calculate_success_statistics_from_data(success_result: Tuple) -> Dict[str, 
         if normalized_cumulative_score is not None:
             total_rounds = sum(pair_counts.values())
             if total_rounds > 0:
-                score_uncertainty = 2 / math.sqrt(total_rounds)
+                # Each round scores +1 or -1, so this is the largest possible spread, as for the correlations
+                score_uncertainty = 1 / math.sqrt(total_rounds)
             else:
                 score_uncertainty = None
         else:

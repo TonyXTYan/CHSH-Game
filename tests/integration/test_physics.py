@@ -166,6 +166,12 @@ def test_uncertainty_is_the_real_spread_of_players_who_guess():
     for team in teams:
         assert team['classic_stats']['cross_term_combination_statistic_uncertainty'] == pytest.approx(spread)
 
+    # The normalized score adds 1 for a win and takes 1 away for a loss, then divides by the number of rounds
+    values = [team['new_stats']['chsh_value_statistic'] for team in teams]
+    spread = math.sqrt(sum(value ** 2 for value in values) / len(values))
+    for team in teams:
+        assert team['new_stats']['chsh_value_statistic_uncertainty'] == pytest.approx(spread)
+
 
 def test_success_uncertainty_worked_out_by_hand():
     # Always True loses the 5 rounds of B with Y and wins the other 15: sqrt(3/4 x 1/4 / 20)
@@ -178,6 +184,13 @@ def test_uncertainty_is_unknown_until_every_pair_was_asked():
     team = score_one([(*pair, True, True) for pair in CROSS_PAIRS if pair != ('B', 'Y')])
     assert get_chsh(team) == pytest.approx(3)
     assert team['classic_stats']['cross_term_combination_statistic_uncertainty'] is None
+
+
+@pytest.mark.parametrize('partner_agrees,trace', [
+    ([True, True], 1), ([False, False], 1), ([True, False], 0)], ids=['agree', 'disagree', 'half'])
+def test_the_trace_is_shown_without_its_sign(partner_agrees, trace):
+    team = score_one([(item, item, True, answer) for item in ITEMS for answer in partner_agrees])
+    assert team['classic_stats']['trace_average_statistic'] == pytest.approx(trace)
 
 
 def test_a_plan_that_changes_every_round_is_balanced():
