@@ -61,7 +61,7 @@ TODO
 **Winning condition:**
 - In **Classic Mode**, the dashboard awards CHSH/correlation trophies:
     - Highest **balanced ⏐⟨Tr⟩⏐ 🎯** (consistency): if both players are asked the same question (A/A, B/B, X/X, or Y/Y), they should give the **same** answer.
-    - Trace/4 = ⟨Tr⟩ = ±1 if partners always agree, and 0 if players always disagree.
+    - Trace/4 = ⟨Tr⟩ = 1 if partners always agree, -1 if they always disagree, and 0 if they agree half of the time. The dashboard shows its size, ⏐⟨Tr⟩⏐, so always agreeing and always disagreeing both show as 1.
     - Balance = 1 if answers to each question are True/False about 50:50 of the time, and 0 if always the same.
     - Balanced |⟨Tr⟩| = 0.5 * (balance + |⟨Tr⟩|); higher is better.
     - Best **CHSH 🏆** (non-local correlation): if one player is asked **B** and the other is asked **Y**, they should answer **differently** as much as possible; for any other question pair, they should give the same response as much as possible.
