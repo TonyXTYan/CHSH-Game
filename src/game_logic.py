@@ -135,8 +135,8 @@ def start_new_round_for_pair(team_name):
 
         # Send questions to players using actual database player slots
         # Player 1 (from database) gets p1_item, Player 2 (from database) gets p2_item
-        socketio.emit('new_question', {'round_id': round_id, 'round_number': round_number, 'item': p1_item.value}, room=player1_sid)
-        socketio.emit('new_question', {'round_id': round_id, 'round_number': round_number, 'item': p2_item.value}, room=player2_sid)
+        socketio.emit('new_question', {'round_id': round_id, 'round_number': round_number, 'item': p1_item.value}, to=player1_sid)
+        socketio.emit('new_question', {'round_id': round_id, 'round_number': round_number, 'item': p2_item.value}, to=player2_sid)
         
         logger.debug(f"Team {team_name} round {round_number}: Player1({player1_sid}) gets {p1_item.value}, Player2({player2_sid}) gets {p2_item.value}")
         

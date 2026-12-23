@@ -1,87 +1,27 @@
 [tool.pyright]
 pythonVersion = "3.11"
-typeCheckingMode = "basic"
-reportMissingImports = true
-reportMissingTypeStubs = false
-reportUnnecessaryTypeIgnoreComment = false
-reportUnusedImport = false
-reportUnusedVariable = false
-reportDuplicateImport = false
-reportWildcardImportFromLibrary = false
-reportOptionalSubscript = false
-reportOptionalMemberAccess = false
-reportOptionalCall = false
-reportOptionalIterable = false
-reportOptionalContextManager = false
-reportOptionalOperand = false
-reportTypedDictNotRequiredAccess = false
-reportPrivateUsage = false
-reportTypeCommentUsage = false
-reportIncompatibleMethodOverride = false
-reportIncompatibleVariableOverride = false
-reportInconsistentConstructor = false
-reportOverlappingOverloads = false
-reportMissingSuperCall = false
-reportUninitializedInstanceVariable = false
-reportInvalidStringEscapeSequence = false
-reportUnknownParameterType = false
-reportUnknownArgumentType = false
-reportUnknownLambdaType = false
-reportUnknownVariableType = false
-reportUnknownMemberType = false
-reportMissingParameterType = false
-reportMissingTypeArgument = false
-reportInvalidTypeVarUse = false
-reportCallInDefaultInitializer = false
-reportCallIssue = false
+typeCheckingMode = "standard"
+# "strict" is not used: nearly all it adds is that Socket.IO data and SQLAlchemy results have no type.
+include = ["src", "tests", "load_test"]
+exclude = ["**/__pycache__", "**/.venv", "**/venv", "**/env", "**/node_modules"]
+
+[[tool.pyright.executionEnvironments]]
+root = "tests"
+extraPaths = [".", "tests/browser"]
+# Tests assign mocks and partial data on purpose, and a None they don't expect fails them anyway.
 reportArgumentType = false
 reportAttributeAccessIssue = false
-reportAssignmentType = false
-reportOperatorIssue = false
-reportReturnType = false
+reportCallIssue = false
 reportGeneralTypeIssues = false
-reportUnnecessaryIsInstance = false
-reportUnnecessaryCast = false
-reportUnnecessaryComparison = false
-reportUnnecessaryContains = false
-reportAssertAlwaysTrue = false
-reportSelfClsParameterName = false
-reportImplicitStringConcatenation = false
-reportUndefinedVariable = true
-reportUnboundVariable = true
-reportInvalidStubStatement = false
-reportUnusedClass = false
-reportUnusedFunction = false
-reportUntypedFunctionDecorator = false
-reportUntypedClassDecorator = false
-reportUntypedBaseClass = false
-reportUntypedNamedTuple = false
-reportPrivateImportUsage = false
-reportConstantRedefinition = false
-reportImportCycles = false
-reportPropertyTypeMismatch = false
-reportFunctionMemberAccess = false
-reportIncompatibleDefaultValue = false
-reportUnknownPropertyType = false
-reportUnsupportedDunderAll = false
-reportUnusedCoroutine = false
+reportOperatorIssue = false
+reportOptionalCall = false
+reportOptionalMemberAccess = false
+reportOptionalOperand = false
+reportOptionalSubscript = false
+reportTypedDictNotRequiredAccess = false
 
-include = [
-    "src",
-    "tests",
-    "load_test"
-]
-
-exclude = [
-    "**/__pycache__",
-    "**/.venv",
-    "**/venv",
-    "**/env",
-    "**/node_modules",
-    "**/.git",
-    "**/migrations",
-    "**/instance"
-]
+[[tool.pyright.executionEnvironments]]
+root = "."
 
 [build-system]
 requires = ["setuptools", "wheel"]
@@ -125,21 +65,13 @@ load-test = [
 ]
 
 [tool.mypy]
-python_version = "3.8"
-warn_return_any = false
-warn_unused_configs = true
-disallow_untyped_defs = false
-disallow_incomplete_defs = false
+python_version = "3.11"
 check_untyped_defs = true
-disallow_untyped_decorators = false
-no_implicit_optional = false
-warn_redundant_casts = false
-warn_unused_ignores = false
-warn_no_return = true
 warn_unreachable = true
-strict_equality = false
-ignore_missing_imports = true
-disable_error_code = ["index", "union-attr", "misc", "operator", "assignment", "arg-type", "type-var"]
+warn_unused_configs = true
+warn_unused_ignores = true
+# A bare "type: ignore" hides every mistake on its line, so each one must name its error
+enable_error_code = ["ignore-without-code"]
 exclude = [
     "migrations/",
     "instance/",
@@ -152,8 +84,9 @@ exclude = [
 [[tool.mypy.overrides]]
 module = [
     "eventlet.*",
-    "flask_socketio.*", 
+    "flask_socketio.*",
+    "greenlet.*",
+    "segno.*",
     "uncertainties.*",
-    "psycopg2.*"
 ]
 ignore_missing_imports = true

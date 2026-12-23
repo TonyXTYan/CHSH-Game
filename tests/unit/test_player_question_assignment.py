@@ -72,7 +72,7 @@ class TestPlayerQuestionAssignment:
         player1_call = None
         player2_call = None
         for call in socketio_calls:
-            room = call[1]['room']
+            room = call[1]['to']
             if room == 'player1_sid':
                 player1_call = call
             elif room == 'player2_sid':
@@ -124,7 +124,7 @@ class TestPlayerQuestionAssignment:
             player1_call = None
             player2_call = None
             for call in socketio_calls:
-                room = call[1]['room']
+                room = call[1]['to']
                 if room == 'player1_sid':
                     player1_call = call
                 elif room == 'player2_sid':
@@ -183,7 +183,7 @@ class TestPlayerQuestionAssignment:
         db_player1_call = None
         db_player2_call = None
         for call in socketio_calls:
-            room = call[1]['room']
+            room = call[1]['to']
             if room == 'original_player1_sid':  # Database Player 1
                 db_player1_call = call
             elif room == 'original_player2_sid':  # Database Player 2
