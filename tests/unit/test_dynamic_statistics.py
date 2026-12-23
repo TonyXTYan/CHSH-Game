@@ -239,13 +239,19 @@ class TestDynamicStatistics:
         mock_state.active_teams = {
             'CoverageTeam': {
                 'players': ['p1', 'p2'],
-                'combo_tracker': {combo: simplified_repeats for combo in simplified_combos},
+                'combo_tracker': {},
                 'status': 'active',
             }
         }
+        mock_success = mock_compute_functions[2]
+
+        def complete(combos, repeats):
+            *before, _, player_responses = mock_success.return_value
+            mock_success.return_value = (*before, {combo: repeats for combo in combos}, player_responses)
 
         with patch('src.sockets.dashboard._calculate_team_statistics', return_value={}), \
              patch('src.sockets.dashboard._calculate_success_statistics', return_value={}):
+            complete(simplified_combos, simplified_repeats)
             mock_state.game_mode = 'simplified'
             simplified_result = _process_single_team(1, 'CoverageTeam', True, '2023-01-01', 5, 'p1', 'p2')
 
@@ -253,9 +259,7 @@ class TestDynamicStatistics:
             mock_state.game_mode = 'aqmjoe'
             aqmjoe_result_before = _process_single_team(1, 'CoverageTeam', True, '2023-01-01', 5, 'p1', 'p2')
 
-            mock_state.active_teams['CoverageTeam']['combo_tracker'] = {
-                combo: aqmjoe_repeats for combo in all_ordered_combos
-            }
+            complete(all_ordered_combos, aqmjoe_repeats)
             _process_single_team.cache_clear()
             aqmjoe_result_after = _process_single_team(1, 'CoverageTeam', True, '2023-01-01', 5, 'p1', 'p2')
 

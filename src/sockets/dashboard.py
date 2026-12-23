@@ -260,6 +260,15 @@ def _get_min_stats_sig_combos(mode: Optional[str]) -> List[Tuple[str, str]]:
 
     return [(i1.value, i2.value) for i1 in QUESTION_ITEMS for i2 in QUESTION_ITEMS]
 
+def _has_enough_rounds(pair_counts: Dict[Tuple[str, str], int], mode: Optional[str]) -> bool:
+    """Whether a team has completed every required pair often enough for an award.
+
+    ``pair_counts`` must count the rounds that both players answered, like the scores do. The combo tracker also counts
+    the round that is still open.
+    """
+    repeats = get_effective_combo_repeats(mode)
+    return all(pair_counts.get(pair, 0) >= repeats for pair in _get_min_stats_sig_combos(mode))
+
 def selective_cache(
     cache_instance: SelectiveCache,
 ) -> Callable[[Callable[P, R]], SelectiveCachedCallable[P, R]]:
@@ -1661,12 +1670,6 @@ def _process_single_team_optimized(team_id: int, team_name: str, is_active: bool
         # For active teams, check game progress
         team_info = state.active_teams.get(team_name)
         
-        all_combos = _get_min_stats_sig_combos(state.game_mode)
-        combo_tracker = team_info.get('combo_tracker', {}) if team_info else {}
-        effective_combo_repeats = get_effective_combo_repeats(state.game_mode)
-        min_stats_sig = all(combo_tracker.get(combo, 0) >= effective_combo_repeats
-                        for combo in all_combos) if team_info else False
-        
         # Get players list
         players = team_info['players'] if team_info else []
 
@@ -1708,7 +1711,7 @@ def _process_single_team_optimized(team_id: int, team_name: str, is_active: bool
             'current_round_number': current_round,
             'history_hash1': hash1,
             'history_hash2': hash2,
-            'min_stats_sig': min_stats_sig,
+            'min_stats_sig': bool(team_info) and _has_enough_rounds(success_pair_counts, state.game_mode),
             'correlation_matrix': display_matrix,
             'correlation_labels': display_labels,
             'correlation_stats': display_stats,  # Current mode stats for main display
@@ -1743,12 +1746,6 @@ def _process_single_team(team_id: int, team_name: str, is_active: bool, created_
     try:
         # For active teams, check game progress
         team_info = state.active_teams.get(team_name)
-        
-        all_combos = _get_min_stats_sig_combos(state.game_mode)
-        combo_tracker = team_info.get('combo_tracker', {}) if team_info else {}
-        effective_combo_repeats = get_effective_combo_repeats(state.game_mode)
-        min_stats_sig = all(combo_tracker.get(combo, 0) >= effective_combo_repeats
-                        for combo in all_combos) if team_info else False
         
         # Get players list
         players = team_info['players'] if team_info else []
@@ -1790,7 +1787,7 @@ def _process_single_team(team_id: int, team_name: str, is_active: bool, created_
             'current_round_number': current_round,
             'history_hash1': hash1,
             'history_hash2': hash2,
-            'min_stats_sig': min_stats_sig,
+            'min_stats_sig': bool(team_info) and _has_enough_rounds(success_pair_counts, state.game_mode),
             'correlation_matrix': display_matrix,
             'correlation_labels': display_labels,
             'correlation_stats': display_stats,  # Current mode stats for main display

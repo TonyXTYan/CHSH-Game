@@ -67,7 +67,7 @@ Backend stack: Flask + Flask-SocketIO + Eventlet + SQLAlchemy.
 - Legacy mode value `'new'` is normalized to `'simplified'`.
 - In `simplified` mode, player 1 gets A/B items and player 2 gets X/Y items; other modes allow all combinations.
 - In `classic` mode, the dashboard's main statistics are CHSH/correlation metrics. In `simplified` and `aqmjoe`, the main statistics are success-rate metrics.
-- `Enough rounds` (`min_stats_sig`) is a combo-coverage eligibility gate for dashboard awards, not just a high round count. `simplified` requires the four ordered A/B x X/Y pairs with doubled repeats; `aqmjoe` and `classic` require all 16 ordered A/B/X/Y pairs.
+- `Enough rounds` (`min_stats_sig`) is a combo-coverage eligibility gate for dashboard awards, not just a high round count. It counts only rounds that both players answered. `simplified` requires the four ordered A/B x X/Y pairs with doubled repeats; `aqmjoe` and `classic` require all 16 ordered A/B/X/Y pairs.
 - `state.game_look` sets only the colors of every page. `state.game_theme` sets the questions. Page styles must use the variables of `looks.css`, not fixed colors.
 - `end_game` sets `state.game_ended` and freezes the leaderboard in `state.final_scores`. The game stays started, so `continue_game` can undo it. Code that sends questions or accepts answers must check `game_ended` as well as `game_started`.
 - AQM Joe is the default mode. A short demo, such as 30 rounds, may still be ineligible for the trophy because AQM Joe samples all 16 ordered item pairs.

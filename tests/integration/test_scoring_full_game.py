@@ -60,6 +60,35 @@ def test_classic_chsh_reaches_the_classical_limit(host, pair, strategy, chsh):
     assert stats['cross_term_combination_statistic'] == pytest.approx(chsh)
 
 
+@pytest.mark.parametrize('theme,mode', [('food', 'simplified'), ('aqmjoe', 'aqmjoe'), ('classic', 'classic')])
+def test_the_awards_wait_until_the_last_required_round_is_answered(host, pair, theme, mode):
+    def get_team():
+        return next(team for team in dashboard.get_all_teams() if team['team_name'] == 'Pair')
+
+    def answer(player):
+        player.received('new_question')
+        assert player.answer(False) == []
+
+    host.emit('set_theme_and_mode', {'theme': theme, 'mode': mode})
+    host.emit('start_game')
+    for _ in range(ROUNDS[mode] - 1):
+        for player in pair:
+            answer(player)
+    # The last question has been asked, and then answered by one of the two players
+    assert not get_team()['min_stats_sig']
+    answer(pair[0])
+    assert not get_team()['min_stats_sig']
+    host.emit('end_game')
+    assert not host.received('final_scores_changed')[-1]['final_scores']['enough_rounds']
+    host.emit('continue_game')
+
+    answer(pair[1])
+
+    assert get_team()['min_stats_sig']
+    host.emit('end_game')
+    assert host.received('final_scores_changed')[-1]['final_scores']['enough_rounds']
+
+
 def test_changing_mode_rescores_the_rounds_already_played(host, pair):
     team = score(host, pair, 'aqmjoe', 'aqmjoe', lambda item: False)
     assert team['correlation_stats'] == team['new_stats']

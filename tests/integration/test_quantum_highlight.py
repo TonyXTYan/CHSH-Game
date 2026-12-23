@@ -27,9 +27,9 @@ def end_and_get_team(host):
 
 def test_a_team_with_green_green_and_no_miss_has_the_sign(host, pair):
     host.emit('start_game')
-    play(pair, (True, True), ENOUGH_ROUNDS - 2)  # The question that is still open counts as asked
+    play(pair, (True, True), ENOUGH_ROUNDS - 1)
     assert not get_all_teams()[0]['quantum_sign']
-    play(pair, (True, True), 2)
+    play(pair, (True, True), 1)
 
     team = end_and_get_team(host)
 
